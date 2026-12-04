@@ -51,6 +51,7 @@
                 <el-dropdown-menu>
                   <el-dropdown-item command="privacy"><el-icon><Hide /></el-icon>{{ privacyMode ? '显示个人信息' : '隐藏个人信息' }}</el-dropdown-item>
                   <el-dropdown-item command="quality"><el-icon><CircleCheck /></el-icon>检查简历</el-dropdown-item>
+                  <el-dropdown-item command="ats-preview"><el-icon><Document /></el-icon>官网 ATS 解析预检</el-dropdown-item>
                   <el-dropdown-item command="external-ai" :disabled="privacyMode"><el-icon><Connection /></el-icon>用文件交给外部 AI</el-dropdown-item>
                   <el-dropdown-item command="shortcuts"><el-icon><Key /></el-icon>快捷键</el-dropdown-item>
                   <el-dropdown-item command="fullscreen"><el-icon><FullScreen /></el-icon>全屏预览</el-dropdown-item>
@@ -67,7 +68,8 @@
               <el-button :disabled="exporting" aria-label="更多导出格式">其他格式<el-icon class="el-icon--right"><ArrowDown /></el-icon></el-button>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item command="searchable-pdf"><el-icon><Document /></el-icon>可复制文字的 PDF（排版可能不同）</el-dropdown-item>
+                  <el-dropdown-item command="searchable-pdf"><el-icon><Document /></el-icon>可复制文字的 PDF（适合大厂官网解析）</el-dropdown-item>
+                  <el-dropdown-item command="ats-preview"><el-icon><CircleCheck /></el-icon>官网 ATS 解析预检…</el-dropdown-item>
                   <el-dropdown-item command="print"><el-icon><Printer /></el-icon>打印预览…</el-dropdown-item>
                   <el-dropdown-item command="image"><el-icon><Picture /></el-icon>导出为图片</el-dropdown-item>
                   <el-dropdown-item command="json" :disabled="privacyMode"><el-icon><Folder /></el-icon>简历备份（JSON）</el-dropdown-item>
@@ -175,14 +177,18 @@
         @undo="undoAiChanges"
         @configure="openAiSettings"
         @applied="router.push(`/editor/${$event}`)"
+        @navigate="(section, target) => { showAiAssistant = false; jumpToQualitySection(section, target); }"
+        @start-interview="router.push({ path: '/interview/new', query: { resumeId: data.id } })"
       />
       <ExternalAiPanel v-if="showExternalAi" :visible="showExternalAi" @update:visible="showExternalAi = $event" />
       <el-dialog v-model="showAiSettings" title="AI 服务设置" width="var(--ui-dialog-width-md)" align-center class="app-dialog ai-model-dialog">
         <AiProviderSettingsPanel @saved="handleAiSettingsSaved" />
       </el-dialog>
-      <ResumeQualityPanel v-model="showQualityPanel" :issues="qualityIssues" @navigate="(section, target) => jumpToQualitySection(section, target)" />
-      <VersionHistoryDrawer v-model="showHistory" :resume-id="String(route.params.id || '')" />
+      <ResumeQualityPanel v-if="qualityPanelMounted || showQualityPanel" v-model="showQualityPanel" :issues="qualityIssues" @navigate="(section, target) => jumpToQualitySection(section, target)" @sort-section="sortSectionByDateDesc" />
+      <AtsPreviewDialog v-if="showAtsPreview" v-model="showAtsPreview" :resume="previewData" @export-searchable-pdf="handleCommand('searchable-pdf')" />
+      <VersionHistoryDrawer v-if="historyDrawerMounted || showHistory" v-model="showHistory" :resume-id="String(route.params.id || '')" />
       <SaveAsTemplateDialog
+        v-if="saveTemplateMounted || showSaveTemplate || showSaveLayout"
         :visible="showSaveTemplate"
         :default-name="data.title || '我的简历模板'"
         :saving="savingTemplate"
@@ -190,6 +196,7 @@
         @save="saveCurrentAsTemplate"
       />
       <SaveAsTemplateDialog
+        v-if="saveTemplateMounted || showSaveTemplate || showSaveLayout"
         mode="layout"
         :visible="showSaveLayout"
         :default-name="`${data.title || '我的简历'}版式`"
@@ -221,12 +228,7 @@ import { useResumeStore } from '@/stores/resume';
 import { useTemplateStore } from '@/stores/template';
 import { useWorkbenchStore } from '@/stores/workbench';
 import { useHistoryStore } from '@/stores/history';
-import SaveAsTemplateDialog from '@/components/template-gallery/SaveAsTemplateDialog.vue';
 import { resolveTemplateView } from '@/components/preview/template-registry';
-import { exportToImage } from '@/utils/export-image';
-import { exportPreviewToPDF, exportToPDF } from '@/utils/export-pdf';
-import { exportToJSON, importFromJSON } from '@/utils/export-json';
-import { resumeToMarkdown, downloadMarkdown } from '@/utils/markdown/exportResumeMarkdown';
 import AppHeader from '@/components/common/AppHeader.vue';
 import McpConnection from '@/components/workbench/McpConnection.vue';
 import PanelSplitter from '@/components/common/PanelSplitter.vue';
@@ -242,10 +244,12 @@ import { lazyFeature } from '@/utils/lazyFeature';
 const AiAssistantPanel = defineAsyncComponent(() => import('@/components/editor/AiAssistantPanel.vue'));
 const AiProviderSettingsPanel = lazyFeature(() => import('@/components/workbench/AiProviderSettingsPanel.vue'));
 const ExternalAiPanel = defineAsyncComponent(() => import('@/components/ai/ExternalAiPanel.vue'));
+const AtsPreviewDialog = defineAsyncComponent(() => import('@/components/editor/AtsPreviewDialog.vue'));
+const SaveAsTemplateDialog = defineAsyncComponent(() => import('@/components/template-gallery/SaveAsTemplateDialog.vue'));
+const ResumeQualityPanel = defineAsyncComponent(() => import('@/components/editor/ResumeQualityPanel.vue'));
+const VersionHistoryDrawer = defineAsyncComponent(() => import('@/components/history/VersionHistoryDrawer.vue'));
 import { createPrivacyMaskedResume } from '@/utils/privacyMask';
-import ResumeQualityPanel from '@/components/editor/ResumeQualityPanel.vue';
-import VersionHistoryDrawer from '@/components/history/VersionHistoryDrawer.vue';
-import { checkResumeQuality, type ResumeQualityIssue } from '@/utils/resumeQuality';
+import { checkResumeQuality, sortEntriesByDateDesc, type ResumeQualityIssue } from '@/utils/resumeQuality';
 import { focusQualityTarget, waitForElement } from '@/utils/focusQualityTarget';
 import { resolveEditorShortcut } from '@/utils/editorShortcuts';
 import { describeError } from '@/utils/globalErrorReporting';
@@ -299,11 +303,19 @@ const showAiSettings = ref(false);
 const aiUndoSnapshot = ref<ResumeData | null>(null);
 const privacyMode = ref(false);
 const showQualityPanel = ref(false);
+const showAtsPreview = ref(false);
+const qualityPanelMounted = ref(false);
 const showShortcutHelp = ref(false);
 const showSaveTemplate = ref(false);
 const showSaveLayout = ref(false);
+const saveTemplateMounted = ref(false);
 const savingTemplate = ref(false);
 const showHistory = ref(false);
+const historyDrawerMounted = ref(false);
+
+watch(showQualityPanel, (open) => { if (open) qualityPanelMounted.value = true; }, { immediate: true });
+watch([showSaveTemplate, showSaveLayout], ([t, l]) => { if (t || l) saveTemplateMounted.value = true; }, { immediate: true });
+watch(showHistory, (open) => { if (open) historyDrawerMounted.value = true; }, { immediate: true });
 
 const unsubscribePreviewNavigation = resumeStore.$onAction(({ name }) => {
   if (name !== 'setActiveSection' || activeTab.value !== 'preview' || privacyMode.value) return;
@@ -366,6 +378,7 @@ watch(() => route.params.id, async (routeId) => {
   showExternalAi.value = false;
   aiUndoSnapshot.value = null;
   showQualityPanel.value = false;
+  showAtsPreview.value = false;
   privacyMode.value = false;
   activeTab.value = 'edit';
   showHistory.value = false;
@@ -543,6 +556,7 @@ async function redoEdit() {
 async function jumpToQualitySection(section: ResumeQualityIssue['section'], target: string | null) {
   const token = ++qualityJumpToken;
   showQualityPanel.value = false;
+  showAtsPreview.value = false;
   activeTab.value = 'edit';
   resumeStore.setActiveSection(section);
   await nextTick();
@@ -552,6 +566,22 @@ async function jumpToQualitySection(section: ResumeQualityIssue['section'], targ
   );
   if (!root || token !== qualityJumpToken) return;
   await focusQualityTarget(root, target);
+}
+
+/** 按起止时间由近及远倒序排列对应板块，支持通过编辑器历史撤销。 */
+function sortSectionByDateDesc(section: 'experience' | 'projects' | 'education') {
+  if (section === 'experience') {
+    resumeStore.reorderExperiences(sortEntriesByDateDesc(data.value.experiences));
+    ElMessage.success('工作经历已按时间由近及远排序，可按 Ctrl/⌘+Z 撤销');
+    return;
+  }
+  if (section === 'projects') {
+    resumeStore.reorderProjects(sortEntriesByDateDesc(data.value.projects));
+    ElMessage.success('项目经验已按时间由近及远排序，可按 Ctrl/⌘+Z 撤销');
+    return;
+  }
+  resumeStore.reorderEducation(sortEntriesByDateDesc(data.value.education));
+  ElMessage.success('教育背景已按时间由近及远排序，可按 Ctrl/⌘+Z 撤销');
 }
 
 const handleResumeTitleUpdate = async (title: string) => {
@@ -571,6 +601,7 @@ const handleResumeTitleUpdate = async (title: string) => {
 const handleHeaderMenuCommand = (command: string) => {
   if (command === 'privacy') togglePrivacyMode();
   else if (command === 'quality') showQualityPanel.value = true;
+  else if (command === 'ats-preview') showAtsPreview.value = true;
   else if (command === 'external-ai' && !privacyMode.value) showExternalAi.value = true;
   else if (command === 'shortcuts') showShortcutHelp.value = true;
   else if (command === 'fullscreen') showFullscreen.value = true;
@@ -611,7 +642,11 @@ const saveCurrentRecipe = async (payload: { name: string; description: string })
   }
 };
 
-const handleCommand = async (type: 'pdf' | 'searchable-pdf' | 'image' | 'json' | 'markdown' | 'print' | 'import' | 'reset') => {
+const handleCommand = async (type: 'pdf' | 'searchable-pdf' | 'ats-preview' | 'image' | 'json' | 'markdown' | 'print' | 'import' | 'reset') => {
+  if (type === 'ats-preview') {
+    showAtsPreview.value = true;
+    return;
+  }
   if (exporting.value) return;
   if (privacyMode.value && (type === 'json' || type === 'markdown')) {
     ElMessage.warning('备份和 Markdown 包含完整个人信息，请先返回编辑再导出。');
@@ -619,6 +654,7 @@ const handleCommand = async (type: 'pdf' | 'searchable-pdf' | 'image' | 'json' |
   }
   if (type === 'import') {
     try {
+      const { importFromJSON } = await import('@/utils/export-json');
       const imported = await importFromJSON();
       const id = await workbenchStore.createResumeFromData(imported, `${imported.title || '导入的简历'} (副本)`, imported.templateId);
       ElMessage.success('已恢复为一份新简历副本');
@@ -671,6 +707,7 @@ async function exportResume(type: 'pdf' | 'searchable-pdf' | 'image' | 'json' | 
     return;
   }
   if (type === 'markdown') {
+    const { resumeToMarkdown, downloadMarkdown } = await import('@/utils/markdown/exportResumeMarkdown');
     downloadMarkdown(resumeToMarkdown(data.value), data.value.title || data.value.basic.name || 'resume');
     ElMessage.success('Markdown 已导出');
     return;
@@ -703,6 +740,7 @@ async function exportResume(type: 'pdf' | 'searchable-pdf' | 'image' | 'json' | 
         }
         try {
           await settlePreview();
+          const { exportPreviewToPDF } = await import('@/utils/export-pdf');
           const pageCount = await exportPreviewToPDF('.preview-panel .resume-canvas', filename);
           ElMessage.success(`PDF 已生成，共 ${pageCount} 页，版式与预览一致`);
         } finally {
@@ -714,10 +752,12 @@ async function exportResume(type: 'pdf' | 'searchable-pdf' | 'image' | 'json' | 
         }
         break;
       }
-      case 'searchable-pdf':
+      case 'searchable-pdf': {
+        const { exportToPDF } = await import('@/utils/export-pdf');
         await exportToPDF(previewData.value, filename);
         ElMessage.success('可搜索 PDF 已生成并下载');
         break;
+      }
       case 'image': {
         const restoreEditorTab = activeTab.value === 'edit';
         const restorePreviewPanel = !previewVisible.value;
@@ -725,6 +765,7 @@ async function exportResume(type: 'pdf' | 'searchable-pdf' | 'image' | 'json' | 
         activeTab.value = 'preview';
         try {
           await settlePreview();
+          const { exportToImage } = await import('@/utils/export-image');
           await exportToImage('.preview-panel .resume-canvas', filename, 'png');
           ElMessage.success('图片导出成功！');
         } finally {
@@ -733,10 +774,12 @@ async function exportResume(type: 'pdf' | 'searchable-pdf' | 'image' | 'json' | 
         }
         break;
       }
-      case 'json':
+      case 'json': {
+        const { exportToJSON } = await import('@/utils/export-json');
         exportToJSON(data.value, filename);
         ElMessage.success('JSON 导出成功！');
         break;
+      }
     }
   } catch (error) {
     console.error('操作失败:', error);

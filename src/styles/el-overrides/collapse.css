@@ -1,0 +1,12 @@
+/* 折叠面板覆盖样式：确保在异步加载 element-plus collapse 样式之后生效 */
+.el-collapse {
+  --el-collapse-border-color: var(--color-rule);
+  --el-collapse-header-font-size: var(--text-sm);
+  --el-collapse-header-bg-color: transparent;
+  --el-collapse-content-bg-color: transparent;
+}
+
+.el-collapse-item__header {
+  font-family: var(--font-display);
+  font-weight: 500;
+}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { collectContentBands, computePageBreaks, measureA4PageHeight } from '@/utils/pageBreaks';
+import { collectContentBands, computePageBreaks, measureA4PageHeight, measurePageBreaks } from '@/utils/pageBreaks';
 
 /** jsdom 没有排版，A4 高度只能退回 96dpi 换算值。 */
 const A4_HEIGHT = (297 * 96) / 25.4;
@@ -273,5 +273,81 @@ describe('content band collection', () => {
     stubRects([[root, rect(0, 2000)], [title, rect(10, 24)], [backdrop, rect(40, 2000)]]);
 
     expect(collectContentBands(root, 1122.5)).toEqual([{ top: 10, bottom: 34 }]);
+  });
+});
+
+
+describe('measurePageBreaks 单页短路与特殊容器守卫', () => {
+  it('single-page content short-circuits without touching DOM walkers or style queries', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<p>单页测试内容</p>';
+    document.body.appendChild(root);
+
+    let domQueries = 0;
+    const origCreateRange = document.createRange;
+    const origCreateTreeWalker = document.createTreeWalker;
+    const origQueryAll = root.querySelectorAll.bind(root);
+    const origGetComputedStyle = window.getComputedStyle;
+
+    document.createRange = () => {
+      domQueries += 1;
+      return origCreateRange.call(document);
+    };
+    document.createTreeWalker = (...args: Parameters<typeof document.createTreeWalker>) => {
+      domQueries += 1;
+      return origCreateTreeWalker.apply(document, args);
+    };
+    root.querySelectorAll = (selectors: string) => {
+      domQueries += 1;
+      return origQueryAll(selectors);
+    };
+    window.getComputedStyle = (...args: Parameters<typeof window.getComputedStyle>) => {
+      domQueries += 1;
+      return origGetComputedStyle.apply(window, args);
+    };
+
+    try {
+      expect(measurePageBreaks(root, 900, 1000)).toEqual([900]);
+      expect(measurePageBreaks(root, 1000.4, 1000)).toEqual([1000.4]);
+      expect(measurePageBreaks(root, 0, 1000)).toEqual([]);
+      expect(domQueries).toBe(0);
+    } finally {
+      document.createRange = origCreateRange;
+      document.createTreeWalker = origCreateTreeWalker;
+      window.getComputedStyle = origGetComputedStyle;
+      root.remove();
+    }
+  });
+
+  it('continues traversing children inside display: contents zero-rect wrappers while pruning .no-print', () => {
+    const root = document.createElement('div');
+    root.getBoundingClientRect = () => ({ top: 0, bottom: 200, left: 0, right: 80, width: 80, height: 200, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+
+    const wrapper = document.createElement('div');
+    wrapper.style.display = 'contents';
+    wrapper.getBoundingClientRect = () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+
+    const leaf = document.createElement('p');
+    leaf.textContent = '跨越分页边界的内容';
+    leaf.getBoundingClientRect = () => ({ top: 90, bottom: 115, left: 0, right: 80, width: 80, height: 25, x: 0, y: 90, toJSON: () => ({}) } as DOMRect);
+
+    const hidden = document.createElement('div');
+    hidden.className = 'no-print';
+    const hiddenLeaf = document.createElement('p');
+    hiddenLeaf.textContent = '不应影响分页切点';
+    hiddenLeaf.getBoundingClientRect = () => ({ top: 80, bottom: 105, left: 0, right: 80, width: 80, height: 25, x: 0, y: 80, toJSON: () => ({}) } as DOMRect);
+    hidden.appendChild(hiddenLeaf);
+
+    wrapper.appendChild(leaf);
+    root.appendChild(wrapper);
+    root.appendChild(hidden);
+    document.body.appendChild(root);
+
+    try {
+      const breaks = measurePageBreaks(root, 200, 100);
+      expect(breaks).toEqual([90, 190, 200]);
+    } finally {
+      root.remove();
+    }
   });
 });

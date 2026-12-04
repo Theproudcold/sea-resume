@@ -28,7 +28,7 @@ const OptionStub = defineComponent({
 const stubs = { 'el-alert': Passthrough, 'el-tag': Passthrough, 'el-button': ButtonStub, 'el-dialog': DialogStub, 'el-radio-group': Passthrough, 'el-radio-button': Passthrough, 'el-select': Passthrough, 'el-option': OptionStub };
 const baseUrl = import.meta.env.BASE_URL;
 
-beforeEach(() => { vi.resetModules(); bridge.startExternalAiBridge.mockReset(); });
+beforeEach(() => { bridge.startExternalAiBridge.mockReset(); });
 
 describe('主页 MCP 连接', () => {
   it('直接显示全部简历的接入命令，并反映本机握手与来源拒绝', async () => {
@@ -42,6 +42,8 @@ describe('主页 MCP 连接', () => {
     const button = (text: string) => wrapper.findAll('button').find(item => item.text() === text)!;
     expect(wrapper.text()).toBe('外部 AI');
     await button('外部 AI').trigger('click');
+    await vi.dynamicImportSettled();
+    await flushPromises();
     expect(wrapper.text()).toContain('全部简历');
     expect(wrapper.text()).toContain('通用 MCP');
     expect(wrapper.text()).toContain('Pi');
@@ -51,6 +53,7 @@ describe('主页 MCP 连接', () => {
     expect(wrapper.find('pre').text()).toContain(`${location.origin}${baseUrl}ai-relay/relay.mjs`);
     expect(wrapper.text()).not.toContain('合并进');
     await button('启用 MCP 桥接').trigger('click');
+    await vi.dynamicImportSettled();
     await flushPromises();
     expect(wrapper.text()).toContain('尚未连接本机 relay');
     report?.('connected');

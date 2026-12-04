@@ -22,10 +22,14 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import * as Icons from '@element-plus/icons-vue';
+import {
+  DEFAULT_CONTACT_ICONS,
+  resolveContactIcon,
+  type ContactFieldType,
+} from '@/utils/contactIcons';
 
 const props = defineProps<{
-  type: 'email' | 'phone' | 'location' | 'website' | 'github' | 'custom';
+  type: ContactFieldType;
   icon?: string; // Icon component name override
   size?: number | string;
 }>();
@@ -54,15 +58,6 @@ const alignedGlyphs: Record<'email' | 'phone' | 'location', string[]> = {
   ],
 };
 
-const defaultIcons = {
-  email: 'Message',
-  phone: 'Iphone',
-  location: 'Location',
-  website: 'Monitor',
-  github: 'Platform',
-  custom: 'Link',
-};
-
 const defaultLabels = {
   email: '邮箱',
   phone: '电话',
@@ -75,17 +70,14 @@ const defaultLabels = {
 const aligned = computed(() => {
   if (props.type !== 'email' && props.type !== 'phone' && props.type !== 'location') return false;
   const override = props.icon;
-  return !override || override === defaultIcons[props.type];
+  return !override || override === DEFAULT_CONTACT_ICONS[props.type];
 });
 
 const glyph = computed(() => (aligned.value && props.type in alignedGlyphs
   ? alignedGlyphs[props.type as keyof typeof alignedGlyphs]
   : null));
 
-const DisplayIcon = computed(() => {
-  const iconName = props.icon || defaultIcons[props.type];
-  return (Icons as Record<string, unknown>)[iconName];
-});
+const DisplayIcon = computed(() => resolveContactIcon(props.icon, DEFAULT_CONTACT_ICONS[props.type]));
 
 const defaultLabel = computed(() => defaultLabels[props.type]);
 </script>

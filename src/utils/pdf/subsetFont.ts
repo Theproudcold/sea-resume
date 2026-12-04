@@ -3,6 +3,9 @@ import type { ResumeData } from '@/types/resume';
 interface GlyphMetric { advance: number; bearing: number }
 type FontkitModule = typeof import('fontkit');
 
+/** 跳过 base64 头像与内部标识字段，避免遍历超长字符串或干扰字符集缓存键。 */
+const IGNORED_RESUME_KEYS = new Set(['avatar', 'id', 'createdAt', 'updatedAt', 'trackId']);
+
 function collectStrings(value: unknown, parts: string[]): void {
   if (typeof value === 'string') {
     parts.push(value);
@@ -13,28 +16,40 @@ function collectStrings(value: unknown, parts: string[]): void {
     return;
   }
   if (value && typeof value === 'object') {
-    Object.values(value).forEach((item) => collectStrings(item, parts));
+    for (const [key, item] of Object.entries(value)) {
+      if (IGNORED_RESUME_KEYS.has(key)) continue;
+      collectStrings(item, parts);
+    }
   }
 }
 
-const PDF_CHROME = '个人简介联系方式工作经验教育经历项目经历专业技能技术架构至今';
+const PDF_CHROME = '个人简介联系方式工作经验工作经历教育背景教育经历项目经验项目经历专业技能技能证书技术架构至今电话邮箱所在地网址年龄岁年个月：·、，。（）–—';
+const ASCII_PRINTABLE = Array.from({ length: 127 - 32 }, (_, index) => String.fromCodePoint(index + 32)).join('');
+const PDF_CHROME_CODEPOINTS = new Set<number>();
+let PDF_CHROME_UNIQUE = '';
+for (const char of PDF_CHROME) {
+  const codePoint = char.codePointAt(0) ?? 0;
+  if (codePoint >= 127 && !PDF_CHROME_CODEPOINTS.has(codePoint)) {
+    PDF_CHROME_CODEPOINTS.add(codePoint);
+    PDF_CHROME_UNIQUE += char;
+  }
+}
 
 /** Characters the searchable PDF can actually draw, plus ASCII so dates and links stay intact. */
 export function collectResumeCharacters(data: ResumeData): string {
-  const parts: string[] = [PDF_CHROME];
+  const parts: string[] = [];
   collectStrings(data, parts);
-  const seen = new Set<number>();
-  let text = '';
-  const push = (codePoint: number) => {
-    if (codePoint < 32 || seen.has(codePoint)) return;
-    seen.add(codePoint);
-    text += String.fromCodePoint(codePoint);
-  };
-  for (let codePoint = 32; codePoint < 127; codePoint += 1) push(codePoint);
+  const extraCodePoints = new Set<number>();
   for (const part of parts) {
-    for (const char of part) push(char.codePointAt(0) ?? 0);
+    for (const char of part) {
+      const codePoint = char.codePointAt(0) ?? 0;
+      if (codePoint >= 127 && !PDF_CHROME_CODEPOINTS.has(codePoint)) {
+        extraCodePoints.add(codePoint);
+      }
+    }
   }
-  return text;
+  const sortedExtra = [...extraCodePoints].sort((a, b) => a - b);
+  return ASCII_PRINTABLE + PDF_CHROME_UNIQUE + sortedExtra.map((codePoint) => String.fromCodePoint(codePoint)).join('');
 }
 
 function u16(value: number): Uint8Array {
@@ -211,10 +226,28 @@ export function wrapCffAsOpenType(cff: Uint8Array, metrics: GlyphMetric[], chara
   return concat([directory, ...tables.map((table) => table.padded)]);
 }
 
+interface ParsedOpenTypeFont {
+  font: ReturnType<FontkitModule['create']>;
+  sourceMetrics: ReturnType<typeof readSourceMetrics>;
+}
+
+const parsedFontCache = new WeakMap<Uint8Array, ParsedOpenTypeFont>();
+
+async function getParsedFont(bytes: Uint8Array): Promise<ParsedOpenTypeFont> {
+  const cached = parsedFontCache.get(bytes);
+  if (cached) return cached;
+  const fontkit = await import('fontkit') as FontkitModule;
+  const entry: ParsedOpenTypeFont = {
+    font: fontkit.create(bytes),
+    sourceMetrics: readSourceMetrics(bytes),
+  };
+  parsedFontCache.set(bytes, entry);
+  return entry;
+}
+
 /** Keep only the glyphs this resume needs. The source files are full CJK faces (~8MB each). */
 export async function subsetOpenTypeFont(bytes: Uint8Array, text: string): Promise<Uint8Array> {
-  const fontkit = await import('fontkit') as FontkitModule;
-  const font = fontkit.create(bytes);
+  const { font, sourceMetrics } = await getParsedFont(bytes);
   const subset = font.createSubset();
   const characterMap: Array<[number, number]> = [];
   const seen = new Set<number>();
@@ -225,7 +258,6 @@ export async function subsetOpenTypeFont(bytes: Uint8Array, text: string): Promi
     const sourceGlyph = font.glyphForCodePoint(codePoint).id;
     characterMap.push([codePoint, subset.includeGlyph(sourceGlyph)]);
   }
-  const sourceMetrics = readSourceMetrics(bytes);
   const metrics = subset.glyphs.map((glyphId) => metricForGlyph(sourceMetrics, glyphId));
   return wrapCffAsOpenType(subset.encode(), metrics, characterMap);
 }

@@ -178,6 +178,7 @@
 </template>
 
 <script setup lang="ts">
+import { ElInputNumber } from '@/plugins/el/input-number';
 import { computed, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { ArrowRight, Plus } from '@element-plus/icons-vue';

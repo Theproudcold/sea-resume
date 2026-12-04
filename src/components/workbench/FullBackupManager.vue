@@ -52,6 +52,8 @@
 </template>
 
 <script setup lang="ts">
+import { ElTable, ElTableColumn } from '@/plugins/el/table';
+import { ElTabPane, ElTabs } from '@/plugins/el/tabs';
 import { computed, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import type { ResumeData } from '@/types/resume';

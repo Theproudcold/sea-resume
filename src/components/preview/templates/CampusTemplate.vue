@@ -61,7 +61,7 @@
       v-html="data.basic.summary"
     />
 
-    <draggable
+    <ResumeSectionList
       v-model="sortedSections"
       class="campus-sections"
       :item-key="(section: string) => section"
@@ -149,12 +149,12 @@
           </div>
         </section>
       </template>
-    </draggable>
+    </ResumeSectionList>
   </div>
 </template>
 
 <script setup lang="ts">
-import draggable from 'vuedraggable';
+import ResumeSectionList from '@/components/preview/ResumeSectionList.vue';
 import ContactIcon from '@/components/common/ContactIcon.vue';
 import ResumeSmartFields from '@/components/preview/ResumeSmartFields.vue';
 import { useResumeTemplate } from '@/composables/useResumeTemplate';

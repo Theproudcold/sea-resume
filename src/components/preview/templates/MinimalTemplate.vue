@@ -47,7 +47,7 @@
     </section>
 
     <!-- 动态排序模块 -->
-    <draggable
+    <ResumeSectionList
       v-model="sortedSections"
       :item-key="(section: string) => section"
       :animation="200"
@@ -137,7 +137,7 @@
           </section>
         </div>
       </template>
-    </draggable>
+    </ResumeSectionList>
   </div>
 </template>
 
@@ -147,7 +147,7 @@ import type { ResumeData } from '@/types/resume';
 import { avatarBorderRadius } from '@/utils/avatarShape';
 import ResumeSmartFields from '@/components/preview/ResumeSmartFields.vue';
 import ContactIcon from '@/components/common/ContactIcon.vue';
-import draggable from 'vuedraggable';
+import ResumeSectionList from '@/components/preview/ResumeSectionList.vue';
 import { useResumeStore } from '@/stores/resume';
 
 const props = defineProps<{

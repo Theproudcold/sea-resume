@@ -240,6 +240,7 @@
 </template>
 
 <script setup lang="ts">
+import { ElTabPane, ElTabs } from '@/plugins/el/tabs';
 import { computed, nextTick, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import type { ResumeMeta, ResumeData, ResumeJobTarget } from '@/types/resume';

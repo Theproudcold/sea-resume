@@ -165,3 +165,82 @@ describe('DirectoryAdapter directory integrity', () => {
     log.mockRestore();
   });
 });
+
+
+describe('DirectoryAdapter manifest 读取次数优化', () => {
+  function createCountingDirectoryHandle() {
+    const files = new Map<string, string>();
+    const dirs = new Map<string, ReturnType<typeof makeDir>>();
+    let manifestReads = 0;
+
+    function makeDir(prefix = '') {
+      return {
+        name: prefix || 'counting-dir',
+        queryPermission: async () => 'granted' as const,
+        requestPermission: async () => 'granted' as const,
+        getDirectoryHandle: async (name: string, opts?: { create?: boolean }) => {
+          const existing = dirs.get(name);
+          if (existing) return existing;
+          if (!opts?.create) throw Object.assign(new Error('NotFound'), { name: 'NotFoundError' });
+          const created = makeDir(`${name}/`);
+          dirs.set(name, created);
+          return created;
+        },
+        getFileHandle: async (name: string, opts?: { create?: boolean }) => {
+          const key = `${prefix}${name}`;
+          if (!files.has(key) && !opts?.create) {
+            throw Object.assign(new Error('NotFound'), { name: 'NotFoundError' });
+          }
+          if (!files.has(key) && opts?.create) files.set(key, '');
+          return {
+            getFile: async () => {
+              if (!prefix && name === 'manifest.json') manifestReads += 1;
+              return { text: async () => files.get(key) ?? '' };
+            },
+            createWritable: async () => {
+              let next = '';
+              return {
+                write: async (chunk: string) => { next = chunk; },
+                close: async () => { files.set(key, next); },
+                abort: async () => undefined,
+              };
+            },
+          };
+        },
+        removeEntry: async (name: string) => {
+          const key = `${prefix}${name}`;
+          if (!files.has(key)) throw Object.assign(new Error('NotFound'), { name: 'NotFoundError' });
+          files.delete(key);
+        },
+      };
+    }
+
+    return {
+      handle: makeDir() as unknown as FileSystemDirectoryHandle,
+      getManifestReads: () => manifestReads,
+      resetManifestReads: () => { manifestReads = 0; },
+    };
+  }
+
+  it('reads manifest.json only once per save and delete in modern layout without cross-call stale cache', async () => {
+    const mock = createCountingDirectoryHandle();
+    const adapter = new DirectoryAdapter(mock.handle);
+    const meta1 = { id: 'r1', title: '简历一', templateId: 'modern', createdAt: 1, updatedAt: 10 };
+    const data1 = { id: 'r1', title: '简历一', templateId: 'modern', createdAt: '1', updatedAt: '10', basic: { name: '甲', email: '', phone: '', location: '', website: '', summary: '' }, experiences: [], education: [], skills: [], projects: [], customBlocks: [] } as never;
+
+    await adapter.upgradeLayout();
+    mock.resetManifestReads();
+
+    await adapter.save(data1, meta1);
+    expect(mock.getManifestReads()).toBe(1);
+
+    mock.resetManifestReads();
+    await adapter.save({ ...(data1 as object), title: '改名' } as never, { ...meta1, title: '改名', updatedAt: 20 });
+    expect(mock.getManifestReads()).toBe(1);
+
+    mock.resetManifestReads();
+    await adapter.delete('r1');
+    expect(mock.getManifestReads()).toBe(1);
+    expect(await adapter.list()).toEqual([]);
+  });
+});
