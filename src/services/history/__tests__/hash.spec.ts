@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultResumeData } from '@/utils/resumeData';
 import {
+  buildAvatarRecord,
   commitHash,
   materializeSnapshot,
   resumeContentHash,
@@ -81,5 +82,28 @@ describe('版本历史哈希', () => {
     expect(restored.versionNumber).toBe(3);
     expect(restored.basic.avatar).toBeUndefined();
     expect(restored.basic.name).toBe(current.basic.name);
+  });
+
+  it('excludes basic.avatar during snapshot serialization while preserving nested avatar extraction and LRU records', () => {
+    const base = createDefaultResumeData();
+    const avatarDataUrl = `data:image/png;base64,${'QUJDREVGRw=='.repeat(20)}`;
+    base.basic.avatar = avatarDataUrl;
+    base.basic.name = '王五';
+
+    const built = toResumeSnapshot(base);
+    expect(built.avatar).toBe(avatarDataUrl);
+    expect('avatar' in built.snapshot.basic).toBe(false);
+    expect(base.basic.avatar).toBe(avatarDataUrl);
+
+    const first = buildAvatarRecord(avatarDataUrl);
+    const second = buildAvatarRecord(avatarDataUrl);
+    expect(second).toEqual(first);
+    expect(second).not.toBe(first);
+
+    for (let i = 0; i < 6; i += 1) {
+      const sample = `data:image/png;base64,SAMPLE_${i}`;
+      expect(buildAvatarRecord(sample).hash).toBe(sha256Hex(sample));
+    }
+    expect(buildAvatarRecord(avatarDataUrl)).toEqual(first);
   });
 });

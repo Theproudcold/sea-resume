@@ -23,7 +23,7 @@
             v-for="template in displayTemplates"
             :key="template.id"
             :template="template"
-            :demo-data="cardPreviewData(template)"
+            :demo-data="cardPreviewDataMap.get(template.id) ?? FALLBACK_CARD_PREVIEW"
             :can-apply-to-current="canApplyToCurrent"
             :loading="usingTemplate && selectedTemplateId === template.id"
             :disabled="usingTemplate"
@@ -71,7 +71,7 @@ import TemplateCard from '@/components/template-gallery/TemplateCard.vue';
 import TemplateGalleryHeader from '@/components/template-gallery/TemplateGalleryHeader.vue';
 import TemplateGalleryToolbar from '@/components/template-gallery/TemplateGalleryToolbar.vue';
 import TemplatePreviewDialog from '@/components/template-gallery/TemplatePreviewDialog.vue';
-import type { TemplateMetadata } from '@/types/resume';
+import type { ResumeData, TemplateMetadata } from '@/types/resume';
 import { resumeFromSnapshot } from '@/utils/custom-template';
 import { applyLayoutToResume, parseSavedRecipeFile, serializeSavedRecipe } from '@/utils/layout-template';
 import { createDefaultResumeData } from '@/utils/resumeData';
@@ -113,7 +113,9 @@ const activeResumeId = computed(() =>
 
 const canApplyToCurrent = computed(() => Boolean(activeResumeId.value));
 
-const cardPreviewData = (template: TemplateMetadata) => {
+const FALLBACK_CARD_PREVIEW: ResumeData = { ...demoResumeData, templateId: 'modern' };
+
+const buildCardPreviewData = (template: TemplateMetadata): ResumeData => {
   if (template.source === 'layout') {
     const layout = templateStore.findSavedRecipe(template.id);
     return layout
@@ -126,6 +128,18 @@ const cardPreviewData = (template: TemplateMetadata) => {
   }
   return { ...demoResumeData, templateId: template.id, layout: undefined };
 };
+
+/** 缓存每张模板卡片的示例简历引用，避免弹窗/筛选/选中状态变化引发全部卡片重渲染。 */
+const cardPreviewDataMap = computed(() => {
+  const map = new Map<string, ResumeData>();
+  for (const template of templates.value) {
+    map.set(template.id, buildCardPreviewData(template));
+  }
+  return map;
+});
+
+const cardPreviewData = (template: TemplateMetadata): ResumeData =>
+  cardPreviewDataMap.value.get(template.id) ?? buildCardPreviewData(template);
 
 const previewData = computed(() => {
   const template = selectedTemplate.value;

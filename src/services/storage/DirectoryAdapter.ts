@@ -147,8 +147,7 @@ export class DirectoryAdapter implements IStorageAdapter {
 
   /** Ensure a selected folder is upgraded to the current manifest layout. */
   async upgradeLayout(): Promise<void> {
-    const currentList = await this.list();
-    await this.upgradeLegacyLayout(currentList);
+    await this.ensureManifest();
   }
 
   /**
@@ -165,12 +164,18 @@ export class DirectoryAdapter implements IStorageAdapter {
    */
   async read(id: string): Promise<ResumeData | null> {
     if (!this.directoryHandle) throw new Error('文件系统未初始化');
+    const modernManifest = await this.readManifest();
+    return this.readResumeFile(id, Boolean(modernManifest));
+  }
+
+  /** 按已确定的目录布局直接读取单份简历，避免外层已校验清单后再次重读 manifest.json。 */
+  private async readResumeFile(id: string, useModernLayout: boolean): Promise<ResumeData | null> {
+    if (!this.directoryHandle) throw new Error('文件系统未初始化');
     try {
-      const modernManifest = await this.readManifest();
-      const dataDirectory = modernManifest
+      const dataDirectory = useModernLayout
         ? await this.directoryHandle.getDirectoryHandle(RESUMES_DIRECTORY_NAME)
         : this.directoryHandle;
-      const fileName = modernManifest ? `${encodeURIComponent(id)}.json` : `${RESUME_FILE_PREFIX}${id}.json`;
+      const fileName = useModernLayout ? `${encodeURIComponent(id)}.json` : `${RESUME_FILE_PREFIX}${id}.json`;
       const fileHandle = await dataDirectory.getFileHandle(fileName);
       const file = await fileHandle.getFile();
       const parsed: unknown = JSON.parse(await file.text());
@@ -184,6 +189,15 @@ export class DirectoryAdapter implements IStorageAdapter {
     }
   }
 
+  /** 读取并在必要时升级为现代目录清单；单次操作内最多读取一次 manifest.json（不跨调用缓存）。 */
+  private async ensureManifest(): Promise<ResumeMeta[]> {
+    if (!this.directoryHandle) throw new Error('文件系统未初始化');
+    const manifest = await this.readManifest();
+    if (manifest) return manifest;
+    const legacyIndex = await this.readLegacyIndex();
+    return this.upgradeLegacyLayout(legacyIndex);
+  }
+
   /**
    * 保存简历数据和元数据
    */
@@ -193,12 +207,9 @@ export class DirectoryAdapter implements IStorageAdapter {
     if (data.id !== meta.id) throw new Error('简历数据与元数据 ID 不一致。');
     await this.ensureWritePermission();
     try {
-      const currentList = await this.list();
-      await this.upgradeLegacyLayout(currentList);
-      const index = await this.readManifest();
-      if (!index) throw new Error('目录清单升级失败；原目录数据保持不变。');
+      const index = await this.ensureManifest();
       const existingIndex = index.findIndex((item) => item.id === data.id);
-      const previousData = existingIndex >= 0 ? await this.read(data.id) : null;
+      const previousData = existingIndex >= 0 ? await this.readResumeFile(data.id, true) : null;
       if (existingIndex >= 0 && !previousData) throw new Error(`清单记录 ${data.id} 对应的简历文件缺失；已取消覆盖。`);
       if (existingIndex >= 0) index[existingIndex] = meta;
       else index.push(meta);
@@ -230,10 +241,7 @@ export class DirectoryAdapter implements IStorageAdapter {
     if (!root) throw new Error('文件系统未初始化');
     await this.ensureWritePermission();
     try {
-      const currentList = await this.list();
-      await this.upgradeLegacyLayout(currentList);
-      const manifest = await this.readManifest();
-      if (!manifest) throw new Error('目录清单不可用，无法安全删除。');
+      const manifest = await this.ensureManifest();
       const updatedManifest = manifest.filter((item) => item.id !== id);
       await this.writeJsonFile(root, MANIFEST_FILE_NAME, { schemaVersion: MANIFEST_VERSION, resumes: updatedManifest });
       const resumesDirectory = await root.getDirectoryHandle(RESUMES_DIRECTORY_NAME);
@@ -297,8 +305,7 @@ export class DirectoryAdapter implements IStorageAdapter {
   }
 
   /** Copy the legacy layout and commit the new manifest last; legacy files remain untouched. */
-  private async upgradeLegacyLayout(legacyIndex: ResumeMeta[]): Promise<void> {
-    if (await this.readManifest()) return;
+  private async upgradeLegacyLayout(legacyIndex: ResumeMeta[]): Promise<ResumeMeta[]> {
     const root = this.directoryHandle;
     if (!root) throw new Error('文件系统未初始化');
     const resumesDirectory = await root.getDirectoryHandle(RESUMES_DIRECTORY_NAME, { create: true });
@@ -311,6 +318,7 @@ export class DirectoryAdapter implements IStorageAdapter {
       await this.writeJsonFile(resumesDirectory, `${encodeURIComponent(meta.id)}.json`, parsed);
     }
     await this.writeJsonFile(root, MANIFEST_FILE_NAME, { schemaVersion: MANIFEST_VERSION, resumes: legacyIndex });
+    return [...legacyIndex];
   }
 
   private async writeJsonFile(directory: FileSystemDirectoryHandle, fileName: string, value: unknown): Promise<void> {
