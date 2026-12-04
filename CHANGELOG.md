@@ -2,6 +2,30 @@
 
 本项目遵循[语义化版本](https://semver.org/lang/zh-CN/)。版本号与发版 tag 一一对应，规则的完整说明见 [CONTRIBUTING.md](CONTRIBUTING.md#版本与发版)。
 
+## [1.5.0] - 2026-12-05
+
+### 新增
+
+- 技能编辑新增「短标签 / 深度陈述（推荐）」双模式切换，支持按场景展开或收束专业能力描述。
+- 经历编辑新增 STAR 四要素填槽向导（`StarGuideHelper`）、一键加粗量化数字及 `highlights` 要点编辑入口。
+- 基础信息新增微信、GitHub 与博客快捷添加入口；教育经历补充 GPA / 排名提示；编辑器侧栏新增「科研与论文」「核心证书与奖项」预设模块。
+- 新增仅存本机独立存储的私密面试口述备忘（`InterviewNoteBox`），不参与预览、导出与历史快照哈希计算。
+- 升级求职避坑体检：覆盖期望薪资红线、时间倒序检测与一键倒序、空洞自评/套话/长段/同质化/技能过浅与排版拥挤度预警。
+- 新增本地 ATS 解析视角预检弹窗（`AtsPreviewDialog`），支持生成可搜索 PDF 并回读纯文本流排查解析遗漏。
+- AI 助手新增「考纲自查」面板与渠道分档打招呼语（支持免 API Key 本地模板），并在 `starPolish` 中接入 `aiFactGuard` 事实校验。
+
+### 性能与重构
+
+- 首屏入口减负：异步加载 Google Fonts 并移除 `Noto Sans SC` 阻塞链接、Logo 缩放至 `128x128`（`7.3 KB`）、收束 22 项联系方式图标白名单，构建入口 JS 由 `837.06 kB` 降至 `450.31 kB`、CSS 由 `283.5 KiB` 降至 `151.62 KiB`。
+- 通过 `ResumeSectionList` 将 12 套预览模板与 `vuedraggable` 解耦，工作台、模板库与全屏预览保持只读且零拖拽依赖加载。
+- 按需拆分 Element Plus（核心保留 20 个高频组件，按需拆分 11 个模块与 8 份样式覆写），并对 `McpConnectionDialog`、`useMcpBridge`、`SettingsCenter`、编辑器抽屉弹窗与 4 类导出器实施动态懒加载。
+- 优化运行时热点：单页分页短路与单次 DOM 遍历、`hash` 克隆剔除头像与 4 项 LRU 头像哈希缓存、`DirectoryAdapter` 单次操作仅读 1 次 `manifest.json`、`subsetFont` 忽略无关字段与码点排序/`WeakMap` 字体缓存、模板库卡片数据 `computed` 引用缓存。
+
+### 修复
+
+- 补齐 `subsetFont` 可搜索 PDF 静态字符白名单，修复部分符号缺失问题。
+- 去重本地打招呼语生成器中的动词前缀拼接。
+
 ## [1.4.0] - 2026-11-25
 
 ### 新增
@@ -108,6 +132,7 @@
 - 约定功能分支经 PR 合入 `dev` 与 `master` 的协作流程。
 - 测试覆盖：114 个 spec 文件；`pnpm verify`（完整测试、类型检查、生产构建）为合入与部署的必经检查。
 
+[1.5.0]: https://github.com/Theproudcold/sea-resume/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/Theproudcold/sea-resume/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/Theproudcold/sea-resume/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Theproudcold/sea-resume/compare/v1.1.0...v1.2.0
