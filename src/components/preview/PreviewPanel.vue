@@ -10,12 +10,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue';
+import { computed, provide, useTemplateRef } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useResumeStore } from '@/stores/resume';
 import { resolveTemplateView } from '@/components/preview/template-registry';
 import ResumeCanvas from './ResumeCanvas.vue';
+import { resumePreviewInteractiveKey } from './previewInteractivity';
 import { createPrivacyMaskedResume } from '@/utils/privacyMask';
+
+provide(resumePreviewInteractiveKey, true);
 
 const props = withDefaults(defineProps<{ privacyMode?: boolean }>(), { privacyMode: false });
 const resumeStore = useResumeStore();

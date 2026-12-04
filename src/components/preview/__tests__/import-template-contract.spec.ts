@@ -4,7 +4,7 @@ import { defineComponent, h, type PropType } from 'vue';
 import { ElIcon } from 'element-plus';
 import type { ResumeData } from '@/types/resume';
 import { useResumeStore } from '@/stores/resume';
-import draggable from 'vuedraggable';
+import ResumeSectionList from '@/components/preview/ResumeSectionList.vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseResumeMarkdown } from '@/utils/markdown/parseResumeMarkdown';
 import { resumeToMarkdown } from '@/utils/markdown/exportResumeMarkdown';
@@ -99,7 +99,7 @@ describe.each(Object.entries(templateRegistry))('Markdown → %s template contra
       const { wrapper, data } = await render();
       await wrapper.setProps({ data: { ...data, hiddenSections: ['experience'] } });
       const updateOrder = vi.spyOn(useResumeStore(), 'updateSectionOrder');
-      wrapper.getComponent(draggable).vm.$emit('update:modelValue', ['projects']);
+      wrapper.getComponent(ResumeSectionList).vm.$emit('update:modelValue', ['projects']);
       const calledWith = updateOrder.mock.calls[0]?.[0];
       expect(calledWith).toEqual(expect.arrayContaining(['projects', 'experience', 'education', 'skills']));
       expect(calledWith).toHaveLength(4);

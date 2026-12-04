@@ -101,7 +101,7 @@
         </div>
 
         <!-- 动态渲染主要模块 (工作、项目、自定义) -->
-        <draggable
+        <ResumeSectionList
           v-model="sortedMainSections"
           :item-key="(section: string) => section"
           :animation="200"
@@ -178,7 +178,7 @@
               </div>
             </div>
           </template>
-        </draggable>
+        </ResumeSectionList>
       </div>
     </div>
   </div>
@@ -190,7 +190,7 @@ import type { ResumeData } from '@/types/resume';
 import { avatarBorderRadius } from '@/utils/avatarShape';
 import ResumeSmartFields from '@/components/preview/ResumeSmartFields.vue';
 import ContactIcon from '@/components/common/ContactIcon.vue';
-import draggable from 'vuedraggable';
+import ResumeSectionList from '@/components/preview/ResumeSectionList.vue';
 import { useResumeStore } from '@/stores/resume';
 
 const props = defineProps<{

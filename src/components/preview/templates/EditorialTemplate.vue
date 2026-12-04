@@ -60,7 +60,7 @@
 
     <div class="editorial-body">
       <main class="editorial-main">
-        <draggable
+        <ResumeSectionList
           v-model="sortedSections"
           class="main-sections"
           :item-key="(section: string) => section"
@@ -119,7 +119,7 @@
               </div>
             </section>
           </template>
-        </draggable>
+        </ResumeSectionList>
       </main>
 
       <aside class="editorial-sidebar">
@@ -169,7 +169,7 @@
 </template>
 
 <script setup lang="ts">
-import draggable from 'vuedraggable';
+import ResumeSectionList from '@/components/preview/ResumeSectionList.vue';
 import ContactIcon from '@/components/common/ContactIcon.vue';
 import ResumeSmartFields from '@/components/preview/ResumeSmartFields.vue';
 import { useResumeTemplate } from '@/composables/useResumeTemplate';

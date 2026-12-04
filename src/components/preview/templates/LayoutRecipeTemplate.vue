@@ -28,22 +28,22 @@
             <ResumeSmartFields :data="data" />
           </div>
         </section>
-        <draggable :model-value="sidebarIds" :item-key="sectionKey" handle=".section-title" :animation="200" @update:model-value="reorder(sidebarIds, $event)">
+        <ResumeSectionList :model-value="sidebarIds" :item-key="sectionKey" handle=".section-title" :animation="200" @update:model-value="reorder(sidebarIds, $event)">
           <template #item="{ element }">
             <LayoutSection :id="element" :data="data" :heading="recipe.heading" @activate="activate" />
           </template>
-        </draggable>
+        </ResumeSectionList>
       </aside>
 
       <div class="main" data-region="main">
         <section v-if="summaryInMain && data.basic.summary" class="summary" data-section="summary" @click="activate('basic')">
           <div class="rich-text" v-html="data.basic.summary" />
         </section>
-        <draggable :model-value="mainIds" :item-key="sectionKey" handle=".section-title" :animation="200" @update:model-value="reorder(mainIds, $event)">
+        <ResumeSectionList :model-value="mainIds" :item-key="sectionKey" handle=".section-title" :animation="200" @update:model-value="reorder(mainIds, $event)">
           <template #item="{ element }">
             <LayoutSection :id="element" :data="data" :heading="recipe.heading" @activate="activate" />
           </template>
-        </draggable>
+        </ResumeSectionList>
       </div>
     </div>
   </div>
@@ -51,7 +51,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import draggable from 'vuedraggable';
+import ResumeSectionList from '@/components/preview/ResumeSectionList.vue';
 import type { LayoutRecipe } from '@/types/layout-template';
 import type { ResumeData } from '@/types/resume';
 import ContactIcon from '@/components/common/ContactIcon.vue';
