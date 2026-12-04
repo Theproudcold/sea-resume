@@ -1,15 +1,7 @@
 import { ref } from 'vue';
 import { useRouter, type Router } from 'vue-router';
-import { metaFromResume, storageManager } from '@/services/storage/StorageManager';
-import { useInterviewStore } from '@/stores/interview';
-import { useResumeStore } from '@/stores/resume';
-import { useWorkbenchStore } from '@/stores/workbench';
-import { aiWorkspaceRepository } from './AiWorkspaceRepository';
-import { getAiSessionApiKey, loadAiModelSettings, toAiProviderConfig } from './AiSettings';
-import { startExternalAiBridge, type RelayLinkState } from './externalAiBridge';
-import { clearExternalTasks } from './externalTaskQueue';
-import { assertNoActiveInterview, createResumeLibrary, type ResumeCatalog } from './resumeLibrary';
-import { createResumePdfBlob, downloadPdfBlob } from '@/utils/export-pdf';
+import type { RelayLinkState } from './externalAiBridge';
+import type { ResumeCatalog } from './resumeLibrary';
 import type { InterviewSession, InterviewSettings } from '@/types/interview';
 import type { ResumeData } from '@/types/resume';
 
@@ -20,6 +12,7 @@ const errorMessage = ref('');
 const dialogRequests = ref(0);
 let stopBridge: (() => void) | undefined;
 let controller: AbortController | undefined;
+let clearExternalTasksFn: (() => void) | undefined;
 
 /** 无路由依赖的只读状态钩子，供设置中心与 AI 面板订阅外部 MCP 状态。 */
 export function useMcpState() {
@@ -33,8 +26,35 @@ export function useMcpState() {
   };
 }
 
-function browserCatalog(router: Router): ResumeCatalog {
-  return {
+/** 仅在用户主动发起外部 MCP 连接时按需加载桥接、任务队列、PDF 导出与存储依赖，避免进入工作台首屏包。 */
+async function loadBridgeRuntime(router: Router) {
+  const [
+    { metaFromResume, storageManager },
+    { useInterviewStore },
+    { useResumeStore },
+    { useWorkbenchStore },
+    { aiWorkspaceRepository },
+    { getAiSessionApiKey, loadAiModelSettings, toAiProviderConfig },
+    { startExternalAiBridge },
+    { clearExternalTasks },
+    { assertNoActiveInterview, createResumeLibrary },
+    { createResumePdfBlob, downloadPdfBlob },
+  ] = await Promise.all([
+    import('@/services/storage/StorageManager'),
+    import('@/stores/interview'),
+    import('@/stores/resume'),
+    import('@/stores/workbench'),
+    import('./AiWorkspaceRepository'),
+    import('./AiSettings'),
+    import('./externalAiBridge'),
+    import('./externalTaskQueue'),
+    import('./resumeLibrary'),
+    import('@/utils/export-pdf'),
+  ]);
+
+  clearExternalTasksFn = clearExternalTasks;
+
+  const catalog: ResumeCatalog = {
     list: () => storageManager.list(),
     read: (id) => storageManager.read(id),
     async save(resume) {
@@ -90,6 +110,11 @@ function browserCatalog(router: Router): ResumeCatalog {
       },
     },
   };
+
+  return {
+    startBridge: (signal: AbortSignal, onState: (state: RelayLinkState) => void) =>
+      startExternalAiBridge(createResumeLibrary(catalog), signal, onState),
+  };
 }
 
 /** The bridge stays up when the user leaves the workbench. Only the stop button tears it down. */
@@ -102,7 +127,9 @@ export function useMcpBridge() {
     const current = new AbortController();
     controller = current;
     try {
-      stopBridge = await startExternalAiBridge(createResumeLibrary(browserCatalog(router)), current.signal, (state) => {
+      const { startBridge } = await loadBridgeRuntime(router);
+      if (current.signal.aborted) return;
+      stopBridge = await startBridge(current.signal, (state) => {
         if (controller === current) linkState.value = state;
       });
       started.value = true;
@@ -116,7 +143,7 @@ export function useMcpBridge() {
     controller?.abort();
     stopBridge?.();
     stopBridge = undefined;
-    clearExternalTasks();
+    clearExternalTasksFn?.();
     started.value = false;
     linkState.value = '';
     connecting.value = false;

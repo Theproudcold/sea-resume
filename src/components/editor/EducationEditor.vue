@@ -41,9 +41,8 @@
           />
         </el-form-item>
 
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="学历" required :data-quality-id="`education-degree-${edu.id}`">
+        <div class="editor-grid-2">
+          <el-form-item label="学历" required :data-quality-id="`education-degree-${edu.id}`">
               <el-select
                 :model-value="edu.degree"
                 placeholder="请选择"
@@ -55,17 +54,14 @@
                 <el-option label="博士" value="博士" />
               </el-select>
             </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="专业" required :data-quality-id="`education-major-${edu.id}`">
+          <el-form-item label="专业" required :data-quality-id="`education-major-${edu.id}`">
               <el-input
                 :model-value="edu.major"
                 placeholder="专业名称"
                 @update:model-value="(value: string) => handleUpdate(edu.id, { major: value })"
               />
             </el-form-item>
-          </el-col>
-        </el-row>
+        </div>
 
         <el-form-item label="起止时间" :data-quality-id="`education-date-${edu.id}`">
           <MonthRangeField

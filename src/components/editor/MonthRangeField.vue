@@ -22,6 +22,7 @@
 </template>
 
 <script setup lang="ts">
+import { ElDatePicker } from '@/plugins/el/date-picker';
 withDefaults(defineProps<{
   start: string;
   end: string;

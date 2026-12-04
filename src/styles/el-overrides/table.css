@@ -1,0 +1,15 @@
+/* 表格与表头覆盖样式：确保在异步加载 element-plus table 样式之后生效 */
+.el-table {
+  --el-table-border-color: var(--color-rule);
+  --el-table-header-bg-color: var(--color-paper);
+  --el-table-header-text-color: var(--color-muted);
+  --el-table-row-hover-bg-color: var(--color-paper-2);
+  --el-table-text-color: var(--color-ink);
+  --el-table-bg-color: var(--color-paper-3);
+  --el-table-tr-bg-color: var(--color-paper-3);
+}
+
+.el-table th.el-table__cell {
+  font-family: var(--font-display);
+  font-weight: 500;
+}

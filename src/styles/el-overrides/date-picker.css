@@ -1,0 +1,23 @@
+/* 日期选择器覆盖样式：确保在异步加载 element-plus date-picker 样式之后生效 */
+.el-date-editor {
+  --el-input-border-color: var(--color-rule-2);
+  --el-input-hover-border-color: var(--color-muted);
+  --el-input-focus-border-color: var(--color-accent);
+  --el-input-bg-color: var(--color-paper-3);
+  --el-input-text-color: var(--color-ink);
+  --el-input-border-radius: var(--radius-input);
+  --el-select-border-color-hover: var(--color-muted);
+  --el-select-input-focus-border-color: var(--color-accent);
+}
+
+.el-picker__popper.el-popper {
+  border: var(--rule-hair) solid var(--color-rule) !important;
+  border-radius: var(--radius-card) !important;
+  background: var(--color-paper-3) !important;
+  box-shadow: var(--shadow-float) !important;
+}
+
+.el-picker__popper.el-popper .el-popper__arrow::before {
+  border-color: var(--color-rule) !important;
+  background: var(--color-paper-3) !important;
+}

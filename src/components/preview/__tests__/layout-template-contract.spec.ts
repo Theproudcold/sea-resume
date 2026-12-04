@@ -7,7 +7,7 @@ import { useResumeStore } from '@/stores/resume';
 import { parseResumeMarkdown } from '@/utils/markdown/parseResumeMarkdown';
 import { builtinToRecipe } from '@/utils/layout-template';
 import { resolveTemplateView } from '@/components/preview/template-registry';
-import draggable from 'vuedraggable';
+import ResumeSectionList from '@/components/preview/ResumeSectionList.vue';
 
 const markdown = `# 契约测试用户 | 工程师\n- **电话**：13800000000\n\n## 工作经历\n### 测试公司 | 开发工程师 | 2022.01 — 至今\n负责可检索的业务正文。\n- 独立成果标记：交付自动化工具\n\n## 教育背景\n### 测试大学 | 学士 | 软件工程 | 2018.09 — 2022.06\n`;
 
@@ -39,7 +39,7 @@ describe('custom layout preview', () => {
     data.sectionOrder = ['experience', 'education', 'skills'];
     expect(resolveTemplateView(data)).toBe(LayoutRecipeTemplate);
     const wrapper = mount(LayoutRecipeTemplate, { props: { data }, global: { components: { ElIcon } } });
-    const sidebar = wrapper.findAllComponents(draggable)[0]!;
+    const sidebar = wrapper.findAllComponents(ResumeSectionList)[0]!;
     sidebar.vm.$emit('update:modelValue', ['skills', 'education']);
     expect(useResumeStore().data.sectionOrder).toEqual(['experience', 'skills', 'education']);
 

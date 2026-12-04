@@ -114,6 +114,7 @@
 </template>
 
 <script setup lang="ts">
+import { ElDrawer } from '@/plugins/el/drawer';
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import type { ResumeData } from '@/types/resume';
 import type { ResumePatchOperation } from '@/types/ai';

@@ -357,9 +357,7 @@ html.scheme-rippling::view-transition-new(root) {
 /* Fields: a rule-2 edge on the surface, cobalt edge and a soft wash ring on focus. */
 .el-input,
 .el-textarea,
-.el-select,
-.el-date-editor,
-.el-input-number {
+.el-select {
   --el-input-border-color: var(--color-rule-2);
   --el-input-hover-border-color: var(--color-muted);
   --el-input-focus-border-color: var(--color-accent);
@@ -413,6 +411,13 @@ html.scheme-rippling::view-transition-new(root) {
 
 .el-form-item__error {
   color: var(--color-error);
+}
+
+/* 表单两列布局：替代全局 ElRow / ElCol，保持等宽两栏与 16px 间距 */
+.editor-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
 @media (max-width: 768px) {
@@ -473,41 +478,6 @@ html.scheme-rippling::view-transition-new(root) {
 .el-switch {
   --el-switch-on-color: var(--color-accent);
   --el-switch-off-color: var(--color-rule-2);
-}
-
-.el-slider {
-  --el-slider-main-bg-color: var(--color-accent);
-  --el-slider-runway-bg-color: var(--color-rule);
-}
-
-/* Tabs: the current tab is ink 600 over a cobalt bar, on a hairline. */
-.el-tabs {
-  --el-tabs-header-height: 44px;
-}
-
-.el-tabs__item {
-  color: var(--color-muted);
-  font-family: var(--font-display);
-  font-weight: 500;
-}
-
-.el-tabs__item.is-active,
-.el-tabs__item:hover {
-  color: var(--color-ink);
-}
-
-.el-tabs__item.is-active {
-  font-weight: 600;
-}
-
-.el-tabs__active-bar {
-  height: 2px;
-  background-color: var(--color-accent);
-}
-
-.el-tabs__nav-wrap::after {
-  height: 1px;
-  background-color: var(--color-rule);
 }
 
 /* Tags: 4px radius, a wash with its own colour as text. */
@@ -617,9 +587,7 @@ html.scheme-rippling::view-transition-new(root) {
 /* Floating surfaces: a hairline edge, 8px radius, the float shadow. */
 .el-popper.is-light,
 .el-dropdown__popper.el-popper,
-.el-select__popper.el-popper,
-.el-picker__popper.el-popper,
-.el-popover.el-popper {
+.el-select__popper.el-popper {
   border: var(--rule-hair) solid var(--color-rule) !important;
   border-radius: var(--radius-card) !important;
   background: var(--color-paper-3) !important;
@@ -812,57 +780,11 @@ html.scheme-rippling::view-transition-new(root) {
   background: var(--color-paper);
 }
 
-.el-drawer {
-  border-left: var(--rule-hair) solid var(--color-rule);
-  background: var(--color-paper-3);
-}
-
-.el-drawer__header {
-  margin-bottom: 0;
-  padding: var(--space-md) var(--space-lg);
-  border-bottom: var(--rule-hair) solid var(--color-rule);
-  color: var(--color-ink);
-  font-family: var(--font-display);
-  font-weight: 600;
-}
-
-/* Tables: horizontal hairlines only, a muted display-face head. */
-.el-table {
-  --el-table-border-color: var(--color-rule);
-  --el-table-header-bg-color: var(--color-paper);
-  --el-table-header-text-color: var(--color-muted);
-  --el-table-row-hover-bg-color: var(--color-paper-2);
-  --el-table-text-color: var(--color-ink);
-  --el-table-bg-color: var(--color-paper-3);
-  --el-table-tr-bg-color: var(--color-paper-3);
-}
-
-.el-table th.el-table__cell {
-  font-family: var(--font-display);
-  font-weight: 500;
-}
-
 .el-card {
   border: var(--rule-hair) solid var(--color-rule);
   border-radius: var(--radius-card);
   background: var(--color-paper-3);
   box-shadow: var(--shadow-card) !important;
-}
-
-.el-collapse {
-  --el-collapse-border-color: var(--color-rule);
-  --el-collapse-header-font-size: var(--text-sm);
-  --el-collapse-header-bg-color: transparent;
-  --el-collapse-content-bg-color: transparent;
-}
-
-.el-collapse-item__header {
-  font-family: var(--font-display);
-  font-weight: 500;
-}
-
-.el-divider {
-  --el-border-color: var(--color-rule);
 }
 
 .el-empty__description p {

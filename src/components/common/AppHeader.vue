@@ -2,7 +2,7 @@
   <header class="app-header no-print" :class="{ 'has-inline-toolbar': inlineToolbar }">
     <div class="header-content">
       <div class="header-identity">
-        <img class="brand-mark" :src="logoUrl" alt="Sea Resume" width="40" height="40" />
+        <img class="brand-mark" :src="logoUrl" alt="Sea Resume" width="40" height="40" decoding="async" />
         <div class="page-heading">
           <div v-if="editableTitle && isEditingTitle" class="page-title-input">
             <el-input

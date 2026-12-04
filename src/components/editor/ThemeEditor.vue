@@ -40,7 +40,7 @@
           </el-select>
         </label>
         <label v-if="data.layout.structure !== 'single'" class="layout-field"><span>侧栏宽度 ({{ data.layout.sidebarWidth }}%)</span>
-          <el-slider aria-label="侧栏宽度" :model-value="data.layout.sidebarWidth" :min="24" :max="42" :step="1" @change="patchLayout({ sidebarWidth: $event })" />
+          <el-slider aria-label="侧栏宽度" :model-value="data.layout.sidebarWidth" :min="24" :max="42" :step="1" @change="patchLayout({ sidebarWidth: Array.isArray($event) ? $event[0]! : $event })" />
         </label>
         <fieldset v-if="data.layout.structure !== 'single'" class="layout-field">
           <legend>放进侧栏的模块</legend>
@@ -224,6 +224,8 @@
 </template>
 
 <script setup lang="ts">
+import { ElColorPicker } from '@/plugins/el/color-picker';
+import { ElSlider } from '@/plugins/el/slider';
 import { computed, inject, onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
 import { storeToRefs } from 'pinia';

@@ -151,17 +151,32 @@ function parsePx(value: string | undefined): number {
   return Number.isFinite(px) && px > 0 ? px : 0;
 }
 
-function resolvedTextMetrics(element: Element | null, cache: Map<Element, TextMetricsPx>): TextMetricsPx {
+function resolveComputedStyle(
+  element: Element,
+  view: Window | null | undefined,
+  cache: Map<Element, CSSStyleDeclaration | null>,
+): CSSStyleDeclaration | null {
+  if (cache.has(element)) return cache.get(element) ?? null;
+  const style = view?.getComputedStyle(element) ?? null;
+  cache.set(element, style);
+  return style;
+}
+
+function resolvedTextMetrics(
+  element: Element | null,
+  styleCache: Map<Element, CSSStyleDeclaration | null>,
+  metricsCache: Map<Element, TextMetricsPx>,
+): TextMetricsPx {
   if (!element) return { lineHeight: null, fontSlack: 0 };
-  const cached = cache.get(element);
+  const cached = metricsCache.get(element);
   if (cached) return cached;
-  const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+  const style = resolveComputedStyle(element, element.ownerDocument.defaultView, styleCache);
   const lineHeight = parsePx(style?.lineHeight);
   const metrics: TextMetricsPx = {
     lineHeight: lineHeight > 0 ? lineHeight : null,
     fontSlack: parsePx(style?.fontSize) * RENDERER_INK_SLACK_RATIO,
   };
-  cache.set(element, metrics);
+  metricsCache.set(element, metrics);
   return metrics;
 }
 
@@ -206,58 +221,75 @@ function hasVisibleDecoration(style: CSSStyleDeclaration): boolean {
   return (Number.parseFloat(style.borderTopWidth) || 0) > 0 || (Number.parseFloat(style.borderBottomWidth) || 0) > 0;
 }
 
+const REPLACED_TAGS = new Set(['IMG', 'SVG', 'CANVAS', 'VIDEO', 'IFRAME', 'OBJECT']);
+
 /**
  * 采集内容顶边以下所有「不能被切开」的区间：
- * 文本行盒（Range 逐行取矩形，段落可以续排但一行不能断）、替换元素，以及带边框/底色的装饰盒。
+ * 单次遍历 DOM，剪枝 .no-print 与替换媒体子树、复用同一个 Range 与样式缓存，
+ * 同时对空矩形容器（如 display: contents）保持子孙遍历不漏行。
  */
 export function collectContentBands(root: HTMLElement, pageHeight: number = FALLBACK_A4_HEIGHT): ContentBand[] {
+  if (isExcluded(root)) return [];
+
   const bands: ContentBand[] = [];
   const origin = root.getBoundingClientRect().top;
   const push = (rect: { top: number; bottom: number; width: number; height: number }): void => {
     const band = toBand(rect, origin);
     if (band) bands.push(band);
   };
-  const document = root.ownerDocument;
+  const doc = root.ownerDocument;
+  const view = doc.defaultView;
   const supportsLineRects = typeof Range !== 'undefined' && typeof Range.prototype.getClientRects === 'function';
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const sharedRange = supportsLineRects ? doc.createRange() : null;
+  const styleCache = new Map<Element, CSSStyleDeclaration | null>();
   const textMetrics = new Map<Element, TextMetricsPx>();
 
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!node.textContent?.trim()) continue;
-    const parent = node.parentElement;
-    if (isExcluded(parent)) continue;
-    if (supportsLineRects) {
-      const range = document.createRange();
-      const metrics = resolvedTextMetrics(parent, textMetrics);
-      range.selectNodeContents(node);
-      for (const rect of Array.from(range.getClientRects())) {
-        const band = toLineBand(rect, metrics, origin);
-        if (band) bands.push(band);
+  const visit = (element: Element, isRoot: boolean): void => {
+    if (!isRoot && element.classList.contains('no-print')) return;
+
+    let measuredRect: DOMRect | null = null;
+    if (!isRoot) {
+      const tag = element.tagName.toUpperCase();
+      measuredRect = element.getBoundingClientRect();
+      if (REPLACED_TAGS.has(tag)) {
+        push(measuredRect);
+        return;
       }
-    } else if (parent && !parent.querySelector('*')) {
-      // 退化路径（jsdom、老浏览器）：没有逐行矩形时按叶子元素整块避让，宁可少切也不错切。
-      push(parent.getBoundingClientRect());
+      if (measuredRect.width > 0 && measuredRect.height > 0 && measuredRect.height <= pageHeight * MAX_DECORATION_HEIGHT_RATIO) {
+        const style = resolveComputedStyle(element, view, styleCache);
+        if (style && hasVisibleDecoration(style)) push(measuredRect);
+      }
     }
-  }
 
-  for (const element of root.querySelectorAll('img, svg, canvas, video, iframe, object')) {
-    if (!isExcluded(element)) push(element.getBoundingClientRect());
-  }
+    for (let child = element.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === 1) {
+        visit(child as Element, false);
+      } else if (child.nodeType === 3) {
+        if (!child.textContent?.trim()) continue;
+        if (sharedRange) {
+          const metrics = resolvedTextMetrics(element, styleCache, textMetrics);
+          sharedRange.selectNodeContents(child);
+          for (const rect of Array.from(sharedRange.getClientRects())) {
+            const band = toLineBand(rect, metrics, origin);
+            if (band) bands.push(band);
+          }
+        } else if (!element.firstElementChild) {
+          // 退化路径（jsdom、老浏览器）：没有逐行矩形时按叶子元素整块避让，宁可少切也不错切。
+          push(measuredRect ?? element.getBoundingClientRect());
+        }
+      }
+    }
+  };
 
-  for (const element of root.querySelectorAll('*')) {
-    if (isExcluded(element)) continue;
-    const rect = element.getBoundingClientRect();
-    if (!(rect.width > 0) || !(rect.height > 0)) continue;
-    if (rect.height > pageHeight * MAX_DECORATION_HEIGHT_RATIO) continue;
-    const style = document.defaultView?.getComputedStyle(element);
-    if (!style || !hasVisibleDecoration(style)) continue;
-    push(rect);
-  }
-
+  visit(root, true);
   return mergeContentBands(bands);
 }
 
-/** 测量并计算分页切点：预览破页线与导出切页共用这一个入口。 */
+/** 测量并计算分页切点：单页可容纳时短路跳过 DOM 遍历，多页再进入精确采样。 */
 export function measurePageBreaks(root: HTMLElement, contentHeight: number, pageHeight: number): number[] {
+  if (!Number.isFinite(contentHeight) || contentHeight <= 0) return [];
+  if (!Number.isFinite(pageHeight) || pageHeight <= 0 || contentHeight <= pageHeight + PAGE_FIT_SLACK) {
+    return [contentHeight];
+  }
   return computePageBreaks({ contentHeight, pageHeight, bands: collectContentBands(root, pageHeight) });
 }

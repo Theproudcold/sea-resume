@@ -37,3 +37,53 @@ describe('searchable PDF font subset', () => {
     expect(12 + subtableLength).toBeLessThanOrEqual(cmapLength);
   });
 });
+
+
+describe('collectResumeCharacters 忽略字段与排序确定性', () => {
+  it('skips avatar/id/timestamps/trackId and sorts non-ASCII characters deterministically', () => {
+    const first = {
+      id: '非ASCII编号甲',
+      createdAt: '创建乙',
+      updatedAt: '更新丙',
+      trackId: '轨道丁',
+      title: '前端工程师',
+      templateId: 'modern',
+      basic: {
+        name: '张三',
+        email: 'a@example.com',
+        phone: '13800000000',
+        location: '上海',
+        website: '',
+        summary: '负责架构设计',
+        avatar: 'data:image/png;base64,不应该收录戊',
+      },
+      experiences: [
+        { id: '项甲', company: '公司A', position: '开发', startDate: '2022-01', endDate: 'present', description: '性能优化' },
+      ],
+      education: [],
+      skills: [],
+      projects: [],
+      customBlocks: [],
+    };
+    const reordered = {
+      ...first,
+      id: '另一编号己',
+      trackId: '另一轨道庚',
+      basic: {
+        ...first.basic,
+        name: '三张',
+        summary: '设计架构负责',
+        avatar: 'data:image/png;base64,也不该收录辛',
+      },
+      experiences: [
+        { id: '项己', company: 'A公司', position: '发开', startDate: '2022-01', endDate: 'present', description: '化优能性' },
+      ],
+    };
+
+    const chars = collectResumeCharacters(first as never);
+    expect(chars).not.toContain('甲');
+    expect(chars).not.toContain('乙');
+    expect(chars).not.toContain('戊');
+    expect(collectResumeCharacters(reordered as never)).toBe(chars);
+  });
+});

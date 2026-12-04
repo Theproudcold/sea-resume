@@ -169,6 +169,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElDrawer } from '@/plugins/el/drawer';
 import { useHistoryStore } from '@/stores/history';
 import { shortHash } from '@/services/history/hash';
 import type { ResumeCommitKind } from '@/types/history';

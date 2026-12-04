@@ -70,7 +70,7 @@
     </section>
 
     <!-- 动态排序模块 -->
-    <draggable
+    <ResumeSectionList
       v-model="sortedSections"
       :item-key="(section: string) => section"
       :animation="200"
@@ -101,10 +101,10 @@
                     {{ item.date }}
                   </div>
                 </div>
-                <div class="ql-editor px-0" v-html="item.description" style="font-size: var(--font-size); line-height: var(--line-height)"></div>
+                <div class="rich-text" v-html="item.description" style="font-size: var(--font-size); line-height: var(--line-height)"></div>
               </div>
             </div>
-            <div v-else class="ql-editor px-0" v-html="getCustomContent(section)" style="font-size: var(--font-size); line-height: var(--line-height)"></div>
+            <div v-else class="rich-text" v-html="getCustomContent(section)" style="font-size: var(--font-size); line-height: var(--line-height)"></div>
           </section>
 
           <!-- 工作经历 -->
@@ -126,7 +126,7 @@
                     {{ formatDateRange(exp.startDate, exp.endDate) }}
                   </div>
                 </div>
-                <div class="ql-editor px-0" v-html="exp.description" style="font-size: var(--font-size); line-height: var(--line-height)"></div>
+                <div class="rich-text" v-html="exp.description" style="font-size: var(--font-size); line-height: var(--line-height)"></div>
                 <ul v-if="exp.highlights?.length" class="highlight-list">
                   <li v-for="(highlight, index) in exp.highlights" :key="`${exp.id}-highlight-${index}`">{{ highlight }}</li>
                 </ul>
@@ -153,7 +153,7 @@
                     {{ formatDateRange(project.startDate, project.endDate) }}
                   </div>
                 </div>
-                <div class="ql-editor px-0" v-html="project.description" style="font-size: var(--font-size); line-height: var(--line-height)"></div>
+                <div class="rich-text" v-html="project.description" style="font-size: var(--font-size); line-height: var(--line-height)"></div>
                 <div v-if="project.techStack && project.techStack.length" class="mt-2 flex flex-wrap gap-2">
                   <span
                     v-for="tech in project.techStack"
@@ -210,7 +210,7 @@
           </section>
         </div>
       </template>
-    </draggable>
+    </ResumeSectionList>
   </div>
 </template>
 
@@ -220,9 +220,8 @@ import type { ResumeData } from '@/types/resume';
 import { avatarBorderRadius } from '@/utils/avatarShape';
 import ResumeSmartFields from '@/components/preview/ResumeSmartFields.vue';
 import ContactIcon from '@/components/common/ContactIcon.vue';
-import draggable from 'vuedraggable';
+import ResumeSectionList from '@/components/preview/ResumeSectionList.vue';
 import { useResumeStore } from '@/stores/resume';
-import '@vueup/vue-quill/dist/vue-quill.snow.css'; // For basic content styles
 
 const props = defineProps<{
   data: ResumeData;
@@ -262,25 +261,8 @@ const sortedSections = computed({
     return (props.data.sectionOrder || []).filter(id => !isSectionHidden(id));
   },
   set: (val) => {
-    // 拖拽排序时，需要合并隐藏的模块
-    const visibleOrder = val;
-    const hiddenOrder = (props.data.sectionOrder || []).filter(id => isSectionHidden(id));
-    // 简单的合并策略：可见的在前（或按新顺序），隐藏的追加在后? 
-    // 不，这会打乱隐藏项目的位置。
-    // 更好的做法：只更新可见项目的相对顺序。
-    // 但为了简化，我们假设用户只在“可见”列表中排序。
-    // 实际上，如果模板里只渲染可见的，那么 v-model 绑定的也是可见的列表。
-    // 更新时，我们需要重建完整的 sectionOrder。
-    
-    // 临时方案：直接更新 store 的 order，但要保留隐藏项?
-    // 由于 draggable 只包含可见项，val 也是可见项的新顺序。
-    // 我们需要把隐藏项插回去，或者是追加？
-    // 既然在预览中不可见，它们的位置暂不重要，可以追加在最后，或者保持原样?
-    // 最稳妥：activeSections = val (new visible order).
-    // finalOrder = activeSections + hiddenSections.
-    
-    const newOrder = [...visibleOrder, ...props.data.hiddenSections || []];
-    // 去重 (防守性)
+    // 拖拽列表只包含可见项，合并时需把当前隐藏模块保留在最终顺序中并去重。
+    const newOrder = [...val, ...(props.data.hiddenSections || [])];
     const uniqueOrder = Array.from(new Set(newOrder));
     resumeStore.updateSectionOrder(uniqueOrder);
   }

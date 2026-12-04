@@ -141,11 +141,16 @@ export interface SnapshotBuild {
   avatar?: string;
 }
 
-/** 从活草稿提取可提交的正文快照；头像单独返回。 */
+/** 从活草稿提取可提交的正文快照；头像在克隆阶段剔除并单独返回，避免重复序列化大图。 */
 export function toResumeSnapshot(data: ResumeData): SnapshotBuild {
   const normalized = normalizeResumeData(data);
-  const cloned = JSON.parse(JSON.stringify(normalized)) as ResumeData;
-  const avatar = cloned.basic.avatar;
+  const avatar = normalized.basic.avatar;
+  const cloned = JSON.parse(
+    JSON.stringify(normalized, function (key, value) {
+      if (key === 'avatar' && this === normalized.basic) return undefined;
+      return value;
+    }),
+  ) as ResumeData;
   const {
     id: _id,
     createdAt: _createdAt,
@@ -162,12 +167,27 @@ export function toResumeSnapshot(data: ResumeData): SnapshotBuild {
   };
 }
 
+const AVATAR_CACHE_LIMIT = 4;
+const avatarRecordCache = new Map<string, StoredAvatar>();
+
 export function buildAvatarRecord(dataUrl: string): StoredAvatar {
-  return {
+  const cached = avatarRecordCache.get(dataUrl);
+  if (cached) {
+    avatarRecordCache.delete(dataUrl);
+    avatarRecordCache.set(dataUrl, cached);
+    return { ...cached };
+  }
+  const record: StoredAvatar = {
     hash: sha256Hex(dataUrl),
     dataUrl,
     bytes: new TextEncoder().encode(dataUrl).length,
   };
+  if (avatarRecordCache.size >= AVATAR_CACHE_LIMIT) {
+    const oldestKey = avatarRecordCache.keys().next().value;
+    if (oldestKey !== undefined) avatarRecordCache.delete(oldestKey);
+  }
+  avatarRecordCache.set(dataUrl, record);
+  return { ...record };
 }
 
 /** 正文内容哈希；头像参与哈希，但图片本身不进快照。 */

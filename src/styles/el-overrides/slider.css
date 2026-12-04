@@ -1,0 +1,5 @@
+/* 滑块覆盖样式：确保在异步加载 element-plus slider 样式之后生效 */
+.el-slider {
+  --el-slider-main-bg-color: var(--color-accent);
+  --el-slider-runway-bg-color: var(--color-rule);
+}
