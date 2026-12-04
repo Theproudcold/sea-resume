@@ -134,6 +134,7 @@
       </template>
     </el-dialog>
     <SettingsCenter
+      v-if="settingsMounted || showSettings"
       v-model="showSettings"
       :resumes="resumeList"
       :initial-section="settingsSection"
@@ -153,7 +154,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue';
+import { ref, onMounted, computed, watch, defineAsyncComponent } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { ArrowDown, Plus } from '@element-plus/icons-vue';
@@ -162,11 +163,11 @@ import McpConnection from '@/components/workbench/McpConnection.vue';
 import { useWorkbenchStore } from '@/stores/workbench';
 import { useStorageStore } from '@/stores/storage';
 import { storageManager } from '@/services/storage/StorageManager';
-import { exportToJSON, importFromJSON } from '@/utils/export-json';
 import { imeSafeKeyHandler } from '@/utils/imeSafeKeys';
 import ResumeCard from '@/components/workbench/ResumeCard.vue';
-import SettingsCenter, { type SettingsSection } from '@/components/workbench/SettingsCenter.vue';
+import type { SettingsSection } from '@/components/workbench/SettingsCenter.vue';
 import { lazyFeature } from '@/utils/lazyFeature';
+const SettingsCenter = defineAsyncComponent(() => import('@/components/workbench/SettingsCenter.vue'));
 const MarkdownImportDialog = lazyFeature(() => import('@/components/workbench/MarkdownImportDialog.vue'));
 const AiPdfImportDialog = lazyFeature(() => import('@/components/workbench/AiPdfImportDialog.vue'));
 const ResumeVersionManager = lazyFeature(() => import('@/components/workbench/ResumeVersionManager.vue'));
@@ -184,6 +185,10 @@ const loading = ref(true);
 const loadError = ref('');
 const showRenameDialog = ref(false);
 const showSettings = ref(false);
+const settingsMounted = ref(false);
+watch(showSettings, (open) => {
+  if (open) settingsMounted.value = true;
+}, { immediate: true });
 const settingsSection = ref<SettingsSection>('ai');
 const showMarkdownImport = ref(false);
 const showPdfImport = ref(false);
@@ -409,6 +414,7 @@ const handleDelete = async (resume: ResumeMeta) => {
 
 const handleImportData = async () => {
   try {
+    const { importFromJSON } = await import('@/utils/export-json');
     const data = await importFromJSON();
     const id = await workbenchStore.createResumeFromData(data, `${data.title || '导入的简历'} (副本)`, data.templateId || 'modern');
     ElMessage.success('已作为新简历导入');
@@ -463,6 +469,7 @@ const handleExportBackup = async (resumeId: string) => {
   try {
     const data = await storageManager.read(resumeId);
     if (!data) throw new Error('所选简历不存在。');
+    const { exportToJSON } = await import('@/utils/export-json');
     exportToJSON(data, `${data.title || 'resume'}-backup`);
     ElMessage.success('简历 JSON 备份已导出');
   } catch (error) {

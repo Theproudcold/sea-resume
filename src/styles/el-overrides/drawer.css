@@ -1,0 +1,14 @@
+/* 抽屉覆盖样式：确保在异步加载 element-plus drawer 样式之后生效 */
+.el-drawer {
+  border-left: var(--rule-hair) solid var(--color-rule);
+  background: var(--color-paper-3);
+}
+
+.el-drawer__header {
+  margin-bottom: 0;
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-weight: 600;
+}

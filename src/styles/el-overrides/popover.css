@@ -1,0 +1,12 @@
+/* 弹出框覆盖样式：确保在异步加载 element-plus popover/popconfirm 样式之后生效 */
+.el-popover.el-popper {
+  border: var(--rule-hair) solid var(--color-rule) !important;
+  border-radius: var(--radius-card) !important;
+  background: var(--color-paper-3) !important;
+  box-shadow: var(--shadow-float) !important;
+}
+
+.el-popover.el-popper .el-popper__arrow::before {
+  border-color: var(--color-rule) !important;
+  background: var(--color-paper-3) !important;
+}

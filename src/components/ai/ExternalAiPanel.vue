@@ -40,6 +40,8 @@
 </template>
 
 <script setup lang="ts">
+import { ElCollapse, ElCollapseItem } from '@/plugins/el/collapse';
+import { ElDrawer } from '@/plugins/el/drawer';
 import { onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useResumeStore } from '@/stores/resume';

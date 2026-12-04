@@ -53,15 +53,14 @@
         />
       </el-form-item>
 
-      <el-row :gutter="16">
-        <el-col :span="12">
-          <el-form-item label="邮箱" required class="relative" data-quality-id="basic-contact">
+      <div class="editor-grid-2">
+        <el-form-item label="邮箱" required class="relative" data-quality-id="basic-contact">
             <template #label>
               <div class="flex items-center gap-2">
                 <span>邮箱</span>
                 <el-popover placement="bottom" :width="200" trigger="click">
                   <template #reference>
-                    <el-button link size="small" aria-label="更换邮箱图标" title="更换图标" :icon="Icons[(localBasic.iconOverrides?.email || 'Message') as keyof typeof Icons]">
+                    <el-button link size="small" aria-label="更换邮箱图标" title="更换图标" :icon="resolveContactIcon(localBasic.iconOverrides?.email, 'Message')">
                     </el-button>
                   </template>
                   <div class="grid grid-cols-4 gap-2">
@@ -75,7 +74,7 @@
                       :aria-pressed="localBasic.iconOverrides?.email === icon"
                       @click="updateIcon('email', icon)"
                     >
-                      <el-icon><component :is="Icons[icon as keyof typeof Icons]" /></el-icon>
+                      <el-icon><component :is="resolveContactIcon(icon)" /></el-icon>
                     </button>
                   </div>
                 </el-popover>
@@ -89,15 +88,13 @@
               @update:model-value="(email: string) => handleUpdate({ email })"
             />
           </el-form-item>
-        </el-col>
-        <el-col :span="12">
-          <el-form-item label="电话" required>
+        <el-form-item label="电话" required>
             <template #label>
               <div class="flex items-center gap-2">
                 <span>电话</span>
                 <el-popover placement="bottom" :width="200" trigger="click">
                   <template #reference>
-                    <el-button link size="small" aria-label="更换电话图标" title="更换图标" :icon="Icons[(localBasic.iconOverrides?.phone || 'Iphone') as keyof typeof Icons]">
+                    <el-button link size="small" aria-label="更换电话图标" title="更换图标" :icon="resolveContactIcon(localBasic.iconOverrides?.phone, 'Iphone')">
                     </el-button>
                   </template>
                   <div class="grid grid-cols-4 gap-2">
@@ -111,7 +108,7 @@
                       :aria-pressed="localBasic.iconOverrides?.phone === icon"
                       @click="updateIcon('phone', icon)"
                     >
-                      <el-icon><component :is="Icons[icon as keyof typeof Icons]" /></el-icon>
+                      <el-icon><component :is="resolveContactIcon(icon)" /></el-icon>
                     </button>
                   </div>
                 </el-popover>
@@ -125,8 +122,7 @@
               @update:model-value="(phone: string) => handleUpdate({ phone })"
             />
           </el-form-item>
-        </el-col>
-      </el-row>
+      </div>
 
       <el-form-item label="所在城市">
         <template #label>
@@ -134,7 +130,7 @@
             <span>所在城市</span>
              <el-popover placement="bottom" :width="200" trigger="click">
               <template #reference>
-                <el-button link size="small" aria-label="更换所在城市图标" title="更换图标" :icon="Icons[(localBasic.iconOverrides?.location || 'Location') as keyof typeof Icons]">
+                <el-button link size="small" aria-label="更换所在城市图标" title="更换图标" :icon="resolveContactIcon(localBasic.iconOverrides?.location, 'Location')">
                 </el-button>
               </template>
               <div class="grid grid-cols-4 gap-2">
@@ -148,7 +144,7 @@
                   :aria-pressed="localBasic.iconOverrides?.location === icon"
                   @click="updateIcon('location', icon)"
                 >
-                  <el-icon><component :is="Icons[icon as keyof typeof Icons]" /></el-icon>
+                  <el-icon><component :is="resolveContactIcon(icon)" /></el-icon>
                 </button>
               </div>
             </el-popover>
@@ -175,17 +171,14 @@
         <p class="privacy-note">出生日期不显示在简历中；可选择是否显示年龄。</p>
       </el-form-item>
 
-      <el-row :gutter="16">
-        <el-col :span="12">
-          <el-form-item label="显示年龄">
-            <div class="smart-field-control">
-              <el-switch :model-value="localBasic.showAge" :disabled="!localBasic.birthDate" @update:model-value="(showAge: unknown) => handleUpdate({ showAge: !!showAge })" />
-              <p class="privacy-note">岗位无硬性要求时建议保持关闭</p>
-            </div>
-          </el-form-item>
-        </el-col>
-        <el-col :span="12">
-          <el-form-item label="显示工作经验时长">
+      <div class="editor-grid-2">
+        <el-form-item label="显示年龄">
+          <div class="smart-field-control">
+            <el-switch :model-value="localBasic.showAge" :disabled="!localBasic.birthDate" @update:model-value="(showAge: unknown) => handleUpdate({ showAge: !!showAge })" />
+            <p class="privacy-note">岗位无硬性要求时建议保持关闭</p>
+          </div>
+        </el-form-item>
+        <el-form-item label="显示工作经验时长">
             <div class="smart-field-control">
               <el-switch :model-value="localBasic.showExperienceYears" @update:model-value="(showExperienceYears: unknown) => handleUpdate({ showExperienceYears: !!showExperienceYears })" />
               <p v-if="localBasic.showExperienceYears && calculatedExperience" class="privacy-note">
@@ -198,8 +191,7 @@
               <p v-else class="privacy-note">按岗位要求决定是否展示；简历中也不宜写期望薪资</p>
             </div>
           </el-form-item>
-        </el-col>
-      </el-row>
+      </div>
 
       <el-form-item label="个人网站">
         <template #label>
@@ -207,7 +199,7 @@
             <span>个人网站</span>
              <el-popover placement="bottom" :width="200" trigger="click">
               <template #reference>
-                <el-button link size="small" aria-label="更换个人网站图标" title="更换图标" :icon="Icons[(localBasic.iconOverrides?.website || 'Monitor') as keyof typeof Icons]">
+                <el-button link size="small" aria-label="更换个人网站图标" title="更换图标" :icon="resolveContactIcon(localBasic.iconOverrides?.website, 'Monitor')">
                 </el-button>
               </template>
               <div class="grid grid-cols-4 gap-2">
@@ -221,7 +213,7 @@
                   :aria-pressed="localBasic.iconOverrides?.website === icon"
                   @click="updateIcon('website', icon)"
                 >
-                  <el-icon><component :is="Icons[icon as keyof typeof Icons]" /></el-icon>
+                  <el-icon><component :is="resolveContactIcon(icon)" /></el-icon>
                 </button>
               </div>
             </el-popover>
@@ -249,7 +241,7 @@
                   <el-button
                     link
                     size="small"
-                    :icon="Icons[(contact.icon || 'Link') as keyof typeof Icons]"
+                    :icon="resolveContactIcon(contact.icon, 'Link')"
                     :aria-label="`${contact.label || '自定义联系方式'}图标`"
                   />
                 </template>
@@ -264,7 +256,7 @@
                     :aria-pressed="contact.icon === icon"
                     @click="updateCustomContact(contact.id, { icon })"
                   >
-                    <el-icon><component :is="Icons[icon as keyof typeof Icons]" /></el-icon>
+                    <el-icon><component :is="resolveContactIcon(icon)" /></el-icon>
                   </button>
                 </div>
               </el-popover>
@@ -317,8 +309,15 @@ import { useResumeStore } from '@/stores/resume';
 import { Plus, Edit } from '@element-plus/icons-vue';
 import EntryDeleteButton from './EntryDeleteButton.vue';
 import AvatarCropDialog from './AvatarCropDialog.vue';
-import * as Icons from '@element-plus/icons-vue';
+import {
+  CONTACT_ICON_OPTIONS as iconOptions,
+  CUSTOM_CONTACT_ICONS as customContactIcons,
+  resolveContactIcon,
+} from '@/utils/contactIcons';
 import { ElMessage } from 'element-plus';
+import { ElDatePicker } from '@/plugins/el/date-picker';
+import { ElPopover } from '@/plugins/el/popover';
+import { ElUpload } from '@/plugins/el/upload';
 import type { BasicInfo, CustomContact } from '@/types/resume';
 import { generateId } from '@/utils/helpers';
 import { loadAvatarImage, releaseAvatar, type LoadedAvatar } from '@/utils/avatarImage';
@@ -386,18 +385,10 @@ const handleCropClosed = () => {
   cropResumeId.value = '';
 };
 
-const iconOptions = {
-  email: ['Message', 'Postcard', 'Promotion', 'ChatDotRound'],
-  phone: ['Iphone', 'Phone', 'Cellphone', 'Service'],
-  location: ['Location', 'MapLocation', 'Place', 'House'],
-  website: ['Monitor', 'Link', 'ChromeFilled', 'Compass', 'Platform'],
-};
-
 const updateIcon = (field: 'email' | 'phone' | 'location' | 'website', icon: string) => {
   handleUpdate({ iconOverrides: { ...localBasic.value.iconOverrides, [field]: icon } });
 };
 
-const customContactIcons = ['Link', 'Message', 'ChatDotRound', 'ChatLineRound', 'Position', 'Promotion', 'Connection', 'User', 'Star', 'Monitor'];
 const quickContactPresets = [
   { key: 'wechat', label: '微信', icon: 'ChatDotRound' },
   { key: 'github', label: 'GitHub', icon: 'Link' },

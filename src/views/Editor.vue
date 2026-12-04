@@ -184,10 +184,11 @@
       <el-dialog v-model="showAiSettings" title="AI 服务设置" width="var(--ui-dialog-width-md)" align-center class="app-dialog ai-model-dialog">
         <AiProviderSettingsPanel @saved="handleAiSettingsSaved" />
       </el-dialog>
-      <ResumeQualityPanel v-model="showQualityPanel" :issues="qualityIssues" @navigate="(section, target) => jumpToQualitySection(section, target)" @sort-section="sortSectionByDateDesc" />
+      <ResumeQualityPanel v-if="qualityPanelMounted || showQualityPanel" v-model="showQualityPanel" :issues="qualityIssues" @navigate="(section, target) => jumpToQualitySection(section, target)" @sort-section="sortSectionByDateDesc" />
       <AtsPreviewDialog v-if="showAtsPreview" v-model="showAtsPreview" :resume="previewData" @export-searchable-pdf="handleCommand('searchable-pdf')" />
-      <VersionHistoryDrawer v-model="showHistory" :resume-id="String(route.params.id || '')" />
+      <VersionHistoryDrawer v-if="historyDrawerMounted || showHistory" v-model="showHistory" :resume-id="String(route.params.id || '')" />
       <SaveAsTemplateDialog
+        v-if="saveTemplateMounted || showSaveTemplate || showSaveLayout"
         :visible="showSaveTemplate"
         :default-name="data.title || '我的简历模板'"
         :saving="savingTemplate"
@@ -195,6 +196,7 @@
         @save="saveCurrentAsTemplate"
       />
       <SaveAsTemplateDialog
+        v-if="saveTemplateMounted || showSaveTemplate || showSaveLayout"
         mode="layout"
         :visible="showSaveLayout"
         :default-name="`${data.title || '我的简历'}版式`"
@@ -226,12 +228,7 @@ import { useResumeStore } from '@/stores/resume';
 import { useTemplateStore } from '@/stores/template';
 import { useWorkbenchStore } from '@/stores/workbench';
 import { useHistoryStore } from '@/stores/history';
-import SaveAsTemplateDialog from '@/components/template-gallery/SaveAsTemplateDialog.vue';
 import { resolveTemplateView } from '@/components/preview/template-registry';
-import { exportToImage } from '@/utils/export-image';
-import { exportPreviewToPDF, exportToPDF } from '@/utils/export-pdf';
-import { exportToJSON, importFromJSON } from '@/utils/export-json';
-import { resumeToMarkdown, downloadMarkdown } from '@/utils/markdown/exportResumeMarkdown';
 import AppHeader from '@/components/common/AppHeader.vue';
 import McpConnection from '@/components/workbench/McpConnection.vue';
 import PanelSplitter from '@/components/common/PanelSplitter.vue';
@@ -248,9 +245,10 @@ const AiAssistantPanel = defineAsyncComponent(() => import('@/components/editor/
 const AiProviderSettingsPanel = lazyFeature(() => import('@/components/workbench/AiProviderSettingsPanel.vue'));
 const ExternalAiPanel = defineAsyncComponent(() => import('@/components/ai/ExternalAiPanel.vue'));
 const AtsPreviewDialog = defineAsyncComponent(() => import('@/components/editor/AtsPreviewDialog.vue'));
+const SaveAsTemplateDialog = defineAsyncComponent(() => import('@/components/template-gallery/SaveAsTemplateDialog.vue'));
+const ResumeQualityPanel = defineAsyncComponent(() => import('@/components/editor/ResumeQualityPanel.vue'));
+const VersionHistoryDrawer = defineAsyncComponent(() => import('@/components/history/VersionHistoryDrawer.vue'));
 import { createPrivacyMaskedResume } from '@/utils/privacyMask';
-import ResumeQualityPanel from '@/components/editor/ResumeQualityPanel.vue';
-import VersionHistoryDrawer from '@/components/history/VersionHistoryDrawer.vue';
 import { checkResumeQuality, sortEntriesByDateDesc, type ResumeQualityIssue } from '@/utils/resumeQuality';
 import { focusQualityTarget, waitForElement } from '@/utils/focusQualityTarget';
 import { resolveEditorShortcut } from '@/utils/editorShortcuts';
@@ -306,11 +304,18 @@ const aiUndoSnapshot = ref<ResumeData | null>(null);
 const privacyMode = ref(false);
 const showQualityPanel = ref(false);
 const showAtsPreview = ref(false);
+const qualityPanelMounted = ref(false);
 const showShortcutHelp = ref(false);
 const showSaveTemplate = ref(false);
 const showSaveLayout = ref(false);
+const saveTemplateMounted = ref(false);
 const savingTemplate = ref(false);
 const showHistory = ref(false);
+const historyDrawerMounted = ref(false);
+
+watch(showQualityPanel, (open) => { if (open) qualityPanelMounted.value = true; }, { immediate: true });
+watch([showSaveTemplate, showSaveLayout], ([t, l]) => { if (t || l) saveTemplateMounted.value = true; }, { immediate: true });
+watch(showHistory, (open) => { if (open) historyDrawerMounted.value = true; }, { immediate: true });
 
 const unsubscribePreviewNavigation = resumeStore.$onAction(({ name }) => {
   if (name !== 'setActiveSection' || activeTab.value !== 'preview' || privacyMode.value) return;
@@ -649,6 +654,7 @@ const handleCommand = async (type: 'pdf' | 'searchable-pdf' | 'ats-preview' | 'i
   }
   if (type === 'import') {
     try {
+      const { importFromJSON } = await import('@/utils/export-json');
       const imported = await importFromJSON();
       const id = await workbenchStore.createResumeFromData(imported, `${imported.title || '导入的简历'} (副本)`, imported.templateId);
       ElMessage.success('已恢复为一份新简历副本');
@@ -701,6 +707,7 @@ async function exportResume(type: 'pdf' | 'searchable-pdf' | 'image' | 'json' | 
     return;
   }
   if (type === 'markdown') {
+    const { resumeToMarkdown, downloadMarkdown } = await import('@/utils/markdown/exportResumeMarkdown');
     downloadMarkdown(resumeToMarkdown(data.value), data.value.title || data.value.basic.name || 'resume');
     ElMessage.success('Markdown 已导出');
     return;
@@ -733,6 +740,7 @@ async function exportResume(type: 'pdf' | 'searchable-pdf' | 'image' | 'json' | 
         }
         try {
           await settlePreview();
+          const { exportPreviewToPDF } = await import('@/utils/export-pdf');
           const pageCount = await exportPreviewToPDF('.preview-panel .resume-canvas', filename);
           ElMessage.success(`PDF 已生成，共 ${pageCount} 页，版式与预览一致`);
         } finally {
@@ -744,10 +752,12 @@ async function exportResume(type: 'pdf' | 'searchable-pdf' | 'image' | 'json' | 
         }
         break;
       }
-      case 'searchable-pdf':
+      case 'searchable-pdf': {
+        const { exportToPDF } = await import('@/utils/export-pdf');
         await exportToPDF(previewData.value, filename);
         ElMessage.success('可搜索 PDF 已生成并下载');
         break;
+      }
       case 'image': {
         const restoreEditorTab = activeTab.value === 'edit';
         const restorePreviewPanel = !previewVisible.value;
@@ -755,6 +765,7 @@ async function exportResume(type: 'pdf' | 'searchable-pdf' | 'image' | 'json' | 
         activeTab.value = 'preview';
         try {
           await settlePreview();
+          const { exportToImage } = await import('@/utils/export-image');
           await exportToImage('.preview-panel .resume-canvas', filename, 'png');
           ElMessage.success('图片导出成功！');
         } finally {
@@ -763,10 +774,12 @@ async function exportResume(type: 'pdf' | 'searchable-pdf' | 'image' | 'json' | 
         }
         break;
       }
-      case 'json':
+      case 'json': {
+        const { exportToJSON } = await import('@/utils/export-json');
         exportToJSON(data.value, filename);
         ElMessage.success('JSON 导出成功！');
         break;
+      }
     }
   } catch (error) {
     console.error('操作失败:', error);

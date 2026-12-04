@@ -1,6 +1,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
+import { ElPopconfirm } from '@/plugins/el/popover';
 import { useResumeStore } from '@/stores/resume';
 import { Calendar, Edit, Hide, View, ArrowDown, ArrowUp } from '@element-plus/icons-vue';
 import EntryDeleteButton from './EntryDeleteButton.vue';

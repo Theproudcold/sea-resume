@@ -14,6 +14,7 @@
 </template>
 
 <script setup lang="ts">
+import { ElPopconfirm } from '@/plugins/el/popover';
 import { Delete } from '@element-plus/icons-vue';
 
 defineProps<{ label: string }>();

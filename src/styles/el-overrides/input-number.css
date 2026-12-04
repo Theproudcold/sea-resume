@@ -1,0 +1,11 @@
+/* 数字输入框覆盖样式：确保在异步加载 element-plus input-number 样式之后生效 */
+.el-input-number {
+  --el-input-border-color: var(--color-rule-2);
+  --el-input-hover-border-color: var(--color-muted);
+  --el-input-focus-border-color: var(--color-accent);
+  --el-input-bg-color: var(--color-paper-3);
+  --el-input-text-color: var(--color-ink);
+  --el-input-border-radius: var(--radius-input);
+  --el-select-border-color-hover: var(--color-muted);
+  --el-select-input-focus-border-color: var(--color-accent);
+}

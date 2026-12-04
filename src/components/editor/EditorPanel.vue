@@ -157,6 +157,7 @@
 </template>
 
 <script setup lang="ts">
+import { ElScrollbar } from '@/plugins/el/scrollbar';
 import { ref, computed, markRaw, watch, nextTick, type Component } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useResumeStore } from '@/stores/resume';

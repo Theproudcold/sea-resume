@@ -52,6 +52,7 @@
 </template>
 
 <script setup lang="ts">
+import { ElSlider } from '@/plugins/el/slider';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import type { AvatarShape } from '@/types/resume';
 import type { LoadedAvatar } from '@/utils/avatarImage';
