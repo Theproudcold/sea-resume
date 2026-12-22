@@ -2,9 +2,17 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { templateDemoData } from '@/data/template-demo';
+import { createDefaultResumeData } from '@/utils/resumeData';
 import { collectResumeCharacters, subsetOpenTypeFont } from '@/utils/pdf/subsetFont';
 
 describe('searchable PDF font subset', () => {
+  it('仅填写网址时，静态的主页标签也有对应字形', () => {
+    const data = createDefaultResumeData();
+    data.basic.website = 'https://example.org';
+    const characters = collectResumeCharacters(data);
+    for (const label of '主页') expect(characters).toContain(label);
+  });
+
   it('collects resume text and the labels pdfmake adds itself', () => {
     const characters = collectResumeCharacters(templateDemoData);
     expect(characters).toContain('李');
