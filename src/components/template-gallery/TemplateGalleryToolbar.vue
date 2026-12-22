@@ -23,7 +23,7 @@
     <div class="toolbar__row toolbar__row--controls">
       <el-input
         :model-value="search"
-        placeholder="搜索模板"
+        placeholder="搜索岗位、风格或模板名"
         aria-label="搜索模板"
         clearable
         @update:model-value="(value: string) => $emit('update:search', value)"
@@ -39,15 +39,34 @@
         <el-option label="最近使用" value="recent" />
       </el-select>
     </div>
+    <div class="toolbar__row toolbar__row--filters">
+      <div class="toolbar__columns" role="group" aria-label="模板栏数">
+        <button
+          v-for="option in columnOptions"
+          :key="option.value"
+          type="button"
+          :aria-pressed="columns === option.value"
+          @click="$emit('update:columns', option.value)"
+        >{{ option.label }}</button>
+      </div>
+      <span class="toolbar__count" role="status" aria-live="polite">{{ resultCount }} 套模板</span>
+      <div class="toolbar__tools"><slot /></div>
+    </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import type { TemplateSortKey } from '@/utils/template-gallery';
+import type { TemplateColumns, TemplateSortKey } from '@/utils/template-gallery';
 import type { TemplateMetadata } from '@/types/resume';
 
 type CategoryValue = TemplateMetadata['category'] | 'all';
+
+const columnOptions = [
+  { value: 'all', label: '不限栏数' },
+  { value: 'single', label: '单栏' },
+  { value: 'double', label: '双栏' },
+] as const;
 
 const props = defineProps<{
   categories: Array<{
@@ -57,12 +76,15 @@ const props = defineProps<{
   activeCategory: CategoryValue;
   search: string;
   sortBy: TemplateSortKey;
+  columns: TemplateColumns;
+  resultCount: number;
 }>();
 
 defineEmits<{
   'update:category': [value: CategoryValue];
   'update:search': [value: string];
   'update:sort': [value: TemplateSortKey];
+  'update:columns': [value: TemplateColumns];
 }>();
 
 const categoryRow = ref<HTMLElement | null>(null);
@@ -291,6 +313,32 @@ watch(() => props.categories.map((category) => `${category.value}:${category.lab
   flex-shrink: 0;
 }
 
+.toolbar__row--filters,
+.toolbar__tools {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+}
+
+.toolbar__row--filters { grid-column: 1 / -1; }
+.toolbar__tools { display: flex; margin-left: auto; }
+.toolbar__count { color: var(--color-muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.toolbar__columns { display: flex; gap: var(--space-3xs); }
+.toolbar__columns button {
+  padding: 0 var(--space-sm);
+  min-height: var(--control-height-s);
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+  border-radius: var(--radius-input);
+  cursor: pointer;
+}
+.toolbar__columns button:hover { background: var(--color-paper-2); }
+.toolbar__columns button[aria-pressed="true"] {
+  color: var(--color-accent);
+  background: var(--color-accent-wash);
+  font-weight: 600;
+}
+
 @media (max-width: 1024px) {
   .toolbar {
     grid-template-columns: minmax(0, 1fr);
@@ -305,13 +353,16 @@ watch(() => props.categories.map((category) => `${category.value}:${category.lab
   }
 
   .toolbar__row--controls {
-    flex-direction: column;
-    align-items: stretch;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 7.5rem);
   }
 
   .toolbar__row--controls :deep(.el-input),
   .toolbar__sort {
     width: 100%;
   }
+
+  .toolbar__columns button { padding-inline: var(--space-xs); }
+  .toolbar__tools { width: 100%; justify-content: space-between; }
 }
 </style>

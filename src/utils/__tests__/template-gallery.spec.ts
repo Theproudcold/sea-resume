@@ -70,6 +70,16 @@ describe('template-gallery helpers', () => {
     expect(sorted.map((item) => item.id)).toEqual(['professional', 'modern', 'creative']);
   });
 
+  it('栏数、分类与多关键词取交集，能搜左右侧栏，不依赖文案里是否提到栏数', () => {
+    const all = { category: 'all' as const, search: '' };
+    const list = [...templates, { ...templates[2]!, id: 'folio', name: '作品精选', structure: 'sidebar-right' as const }];
+    expect(filterTemplates(list, { ...all, columns: 'double' }).map(item => item.id)).toEqual(['professional', 'folio']);
+    expect(filterTemplates(list, { ...all, columns: 'single', category: 'creative' }).map(item => item.id)).toEqual(['creative']);
+    expect(filterTemplates(list, { ...all, search: '  右侧栏  设计 ' }).map(item => item.id)).toEqual(['folio']);
+    expect(filterTemplates(list, { ...all, search: '双栏 金融' }).map(item => item.id)).toEqual(['professional']);
+    expect(filterTemplates(list, { ...all, columns: 'single', search: '金融' })).toEqual([]);
+  });
+
   it('根据模板名和日期生成稳定默认标题', () => {
     const date = new Date(2026, 0, 5, 9, 30, 0);
     expect(buildTemplateResumeTitle('现代简约', date)).toBe('现代简约简历 - 2026-01-05');

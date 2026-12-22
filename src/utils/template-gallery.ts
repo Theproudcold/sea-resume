@@ -1,11 +1,21 @@
 import type { TemplateMetadata } from '@/types/resume';
+import { STRUCTURE_LABELS } from '@/resume/builtinLayouts';
+
+export { STRUCTURE_LABELS };
 
 export type TemplateSortKey = 'recommended' | 'name' | 'recent';
+export type TemplateColumns = 'all' | 'single' | 'double';
 export type TemplateUsageMap = Record<string, number>;
 
 interface TemplateFilterOptions {
   category: TemplateMetadata['category'] | 'all';
   search: string;
+  columns?: TemplateColumns;
+}
+
+/** 卡片和预览都单独标明分栏，关键词留给岗位和风格。 */
+export function displayKeywords(template: TemplateMetadata): string[] {
+  return template.keywords.filter(word => word !== STRUCTURE_LABELS[template.structure] && word !== '双栏').slice(0, 2);
 }
 
 const byRecommended = (a: TemplateMetadata, b: TemplateMetadata): number => {
@@ -17,29 +27,31 @@ const byRecommended = (a: TemplateMetadata, b: TemplateMetadata): number => {
 
 export function filterTemplates(
   templates: TemplateMetadata[],
-  { category, search }: TemplateFilterOptions,
+  { category, search, columns = 'all' }: TemplateFilterOptions,
 ): TemplateMetadata[] {
-  const query = search.trim().toLowerCase();
+  const terms = search.toLowerCase().split(/\s+/).filter(Boolean);
 
   return templates.filter((template) => {
     if (category !== 'all' && template.category !== category) {
       return false;
     }
 
-    if (!query) {
-      return true;
-    }
+    const single = template.structure === 'single';
+    if (columns !== 'all' && (columns === 'single') !== single) return false;
+    if (!terms.length) return true;
 
     const searchable = [
       template.name,
       template.description,
       template.categoryLabel,
+      STRUCTURE_LABELS[template.structure],
+      single ? '单栏' : '双栏',
       ...template.keywords,
     ]
       .join(' ')
       .toLowerCase();
 
-    return searchable.includes(query);
+    return terms.every(term => searchable.includes(term));
   });
 }
 

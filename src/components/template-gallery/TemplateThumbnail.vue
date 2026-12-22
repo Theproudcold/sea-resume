@@ -45,7 +45,7 @@ onMounted(() => {
 onBeforeUnmount(() => resizeObserver?.disconnect());
 
 const templateComponent = computed(() => resolveTemplateView({
-  ...props.data,
+  layout: props.data.layout,
   templateId: props.data.templateId || props.templateId,
 }));
 </script>

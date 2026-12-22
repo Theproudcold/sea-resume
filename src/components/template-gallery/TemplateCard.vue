@@ -1,17 +1,21 @@
 <template>
-  <article class="template-card">
-    <div class="template-card__preview" aria-hidden="true" @click="$emit('preview')">
-      <TemplateThumbnail :template-id="template.id" :data="demoData" :fallback-text="template.name" />
-      <el-tag class="template-card__badge" size="small" type="primary" effect="light">{{ template.categoryLabel }}</el-tag>
+  <article class="template-card" :class="{ 'is-current': current }">
+    <div class="template-card__preview" aria-hidden="true" @click="!disabled && $emit('preview')">
+      <TemplateThumbnail inert :template-id="template.id" :data="demoData" :fallback-text="template.name" />
     </div>
     <div class="template-card__body">
       <div class="template-card__meta">
-        <h3 class="template-card__title">{{ template.name }}</h3>
+        <div class="template-card__headline">
+          <h3 class="template-card__title">{{ template.name }}</h3>
+          <span class="template-card__structure">{{ STRUCTURE_LABELS[template.structure] }}</span>
+        </div>
         <p class="template-card__desc">{{ template.description }}</p>
       </div>
       <div class="template-card__keywords">
+        <el-tag v-if="current" size="small" type="primary" effect="light">当前模板</el-tag>
+        <el-tag v-else size="small" type="primary" effect="light">{{ template.categoryLabel }}</el-tag>
         <el-tag
-          v-for="keyword in template.keywords.slice(0, 3)"
+          v-for="keyword in displayKeywords(template)"
           :key="keyword"
           size="small"
           effect="plain"
@@ -36,11 +40,13 @@
 
 <script setup lang="ts">
 import type { ResumeData, TemplateMetadata } from '@/types/resume';
+import { displayKeywords, STRUCTURE_LABELS } from '@/utils/template-gallery';
 import TemplateThumbnail from './TemplateThumbnail.vue';
 
 defineProps<{
   template: TemplateMetadata;
   demoData: ResumeData;
+  current?: boolean;
   canApplyToCurrent?: boolean;
   loading?: boolean;
   disabled?: boolean;
@@ -95,14 +101,9 @@ defineEmits<{
   border-color: var(--color-rule-2);
 }
 
-.template-card__badge {
-  position: absolute;
-  top: var(--space-xs);
-  left: var(--space-xs);
-  z-index: var(--z-base);
-  font-family: var(--font-display);
-  font-weight: 500;
-}
+.template-card.is-current { border-color: var(--color-accent); }
+.template-card__headline { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-xs); }
+.template-card__structure { flex: none; color: var(--color-muted); font-size: var(--text-xs); }
 
 .template-card__body {
   display: flex;
@@ -115,6 +116,7 @@ defineEmits<{
 
 .template-card__meta {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .template-card__title {
