@@ -9,7 +9,7 @@
   >
     <div class="ats-preview">
       <p class="ats-preview__intro">
-        在浏览器本地生成「可搜索 PDF」并调用文本提取引擎回读，模拟大厂网申/招聘系统读到的纯文本顺序。全程离线，不上传任何数据。
+        浏览器在本机生成可搜索 PDF，回读文字并核对关键字段。预检不会上传简历，招聘网站的解析结果可能不同。
       </p>
 
       <div v-if="loading" class="ats-preview__loading" role="status">

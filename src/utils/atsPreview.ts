@@ -1,4 +1,5 @@
 import type { ResumeData } from '@/types/resume';
+import { recipeForResume } from './layout-template';
 import { createResumePdfBlob } from './export-pdf';
 import { extractPdfText } from '@/services/ai/pdfResumeImport';
 
@@ -16,8 +17,6 @@ export interface AtsAuditReport {
   checks: AtsCheckItem[];
 }
 
-const TWO_COLUMN_TEMPLATES = new Set(['professional', 'editorial', 'creative']);
-
 function compact(value: string): string {
   return value.replace(/\s+/g, '').toLowerCase();
 }
@@ -26,11 +25,6 @@ function plainText(value: unknown): string {
   return typeof value === 'string'
     ? value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/\s+/g, ' ').trim()
     : '';
-}
-
-function isMultiColumnLayout(resume: ResumeData): boolean {
-  if (resume.layout) return resume.layout.structure !== 'single';
-  return TWO_COLUMN_TEMPLATES.has(resume.templateId);
 }
 
 /**
@@ -71,7 +65,7 @@ export function analyzeExtractedResumeText(
       status: missingContacts.length ? 'warning' : 'pass',
       detail: missingContacts.length
         ? `以下联系方式未被完整连续识别：${missingContacts.join('、')}，建议检查是否发生折行。`
-        : '邮箱与电话均完整连续，可被网申系统正常抽取。',
+        : `已从 PDF 中读到${[email && '邮箱', phone && '电话'].filter(Boolean).join('和')}。`,
     });
   }
 
@@ -105,20 +99,23 @@ export function analyzeExtractedResumeText(
     });
   }
 
-  // 4. 分栏排版与阅读顺序提醒
-  if (extracted.columnPages > 0 || isMultiColumnLayout(resume)) {
+  // 4. 左侧日期或章节名也可能被解析器识别成两栏，分开说明布局和实际回读结果。
+  const single = recipeForResume(resume).structure === 'single';
+  if (extracted.columnPages > 0 || !single) {
+    const structure = single ? '当前是单栏版式' : '当前是双栏版式';
+    const detected = extracted.columnPages > 0 ? `，回读时有 ${extracted.columnPages} 页被识别为双栏` : '';
     checks.push({
       id: 'ats-columns',
       label: '单双栏兼容性',
       status: 'info',
-      detail: '当前为多栏版式；部分老旧大厂网申解析器可能跨栏拼接文本。投递官网自动填表时，推荐切换「经典学院 / ATS」等单栏模板再导出可搜索 PDF。',
+      detail: `${structure}${detected}。请核对下方姓名、日期和经历的顺序。如果出现错行，可试用「紧凑速读」或「经典学院 / ATS」再导出。`,
     });
   } else {
     checks.push({
       id: 'ats-columns',
       label: '单双栏兼容性',
       status: 'pass',
-      detail: '当前为单栏流式结构，机器阅读顺序自然，对 ATS / 官网一键解析最友好。',
+      detail: '当前是单栏版式，本次回读未发现分栏。投递时请核对网站自动填写的内容。',
     });
   }
 

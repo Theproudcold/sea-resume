@@ -188,6 +188,8 @@ export interface ResumeData {
 export interface TemplateMetadata {
   id: string;
   name: string;
+  /** 从内置结构或实际保存的配方派生，不随关键词和模板名称变化。 */
+  structure: import('@/types/layout-template').LayoutStructure;
   description: string;
   thumbnail?: string;
   category: 'modern' | 'professional' | 'creative' | 'minimal' | 'tech' | 'custom' | 'layout';

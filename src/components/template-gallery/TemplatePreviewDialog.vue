@@ -10,19 +10,28 @@
     @close="$emit('update:visible', false)"
   >
     <div v-if="template" class="preview-dialog">
+      <div class="preview-dialog__browse">
+        <span>{{ template.source === 'custom' ? '模板自带内容' : usingCurrent ? '当前简历试排' : '示例内容' }}</span>
+        <div v-if="total > 1 && position > 0" class="preview-dialog__pager" role="group" aria-label="切换预览模板">
+          <el-button :disabled="loading || position <= 1" size="small" @click="$emit('browse', -1)">上一套</el-button>
+          <span aria-live="polite" aria-atomic="true">{{ position }} / {{ total }}</span>
+          <el-button :disabled="loading || position >= total" size="small" @click="$emit('browse', 1)">下一套</el-button>
+        </div>
+      </div>
       <div class="preview-dialog__intro">
         <div>
           <p class="preview-dialog__desc">{{ template.description }}</p>
         </div>
         <div class="preview-dialog__tags">
-          <el-tag type="primary" effect="light">{{ template.categoryLabel }}</el-tag>
-          <el-tag v-for="keyword in template.keywords.slice(0, 3)" :key="keyword" effect="plain" type="info">
+          <el-tag type="primary" effect="light">{{ STRUCTURE_LABELS[template.structure] }}</el-tag>
+          <el-tag v-for="keyword in displayKeywords(template)" :key="keyword" effect="plain" type="info">
             {{ keyword }}
           </el-tag>
         </div>
       </div>
       <div ref="canvas" class="preview-dialog__canvas">
-        <div class="preview-dialog__paper resume-document" :style="{ '--preview-scale': previewScale }">
+        <!-- 旧模板的章节点击会直接切换编辑器模块。这里只隔离事件，保留链接的默认打开行为。 -->
+        <div class="preview-dialog__paper resume-document" :style="{ '--preview-scale': previewScale }" @click.capture.stop>
           <component :is="templateComponent" v-if="templateComponent" :data="previewData" />
           <el-empty v-else description="模板预览暂不可用" />
         </div>
@@ -43,19 +52,24 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { ResumeData, TemplateMetadata } from '@/types/resume';
 import { resolveTemplateView } from '@/components/preview/template-registry';
+import { displayKeywords, STRUCTURE_LABELS } from '@/utils/template-gallery';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   visible: boolean;
   template: TemplateMetadata | null;
   previewData: ResumeData;
   canApplyToCurrent: boolean;
   loading?: boolean;
-}>();
+  usingCurrent?: boolean;
+  position?: number;
+  total?: number;
+}>(), { position: 1, total: 1 });
 
 defineEmits<{
   'update:visible': [value: boolean];
   create: [];
   apply: [];
+  browse: [step: -1 | 1];
 }>();
 
 const canvas = ref<HTMLElement | null>(null);
@@ -71,6 +85,11 @@ watch(canvas, (element) => {
 }, { flush: 'post' });
 onBeforeUnmount(() => resizeObserver?.disconnect());
 
+// 连续预览从新稿页首开始，不沿用上一个长模板的滚动位置。
+watch([() => props.visible, () => props.template?.id], () => {
+  if (canvas.value) canvas.value.scrollTop = 0;
+}, { flush: 'post' });
+
 const templateComponent = computed(() => props.template ? resolveTemplateView(props.previewData) : null);
 </script>
 
@@ -80,6 +99,19 @@ const templateComponent = computed(() => props.template ? resolveTemplateView(pr
   flex-direction: column;
   gap: var(--space-md);
 }
+
+.preview-dialog__browse,
+.preview-dialog__pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-dialog__browse { justify-content: space-between; flex-wrap: wrap; }
+.preview-dialog__pager :deep(.el-button) { margin-left: 0; }
 
 .preview-dialog__intro {
   display: flex;
@@ -122,6 +154,8 @@ const templateComponent = computed(() => props.template ? resolveTemplateView(pr
   background: var(--resume-paper);
   box-shadow: var(--shadow-card);
 }
+
+.preview-dialog__paper :deep(.cursor-pointer:not(a)) { cursor: auto; }
 
 .preview-dialog__hint {
   margin: 0 0 var(--space-xs);

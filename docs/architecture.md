@@ -159,7 +159,11 @@ A4 是定尺纸张、预览是连续长图，等分必然把正好压线的文�
 
 ### 13. 自定义版式嵌入简历，不跟随模板库
 
-`ResumeData.layout` 存在时，预览、封面、模板缩略图和可搜索 PDF 都读这份配方，不再按 `templateId` 找内置组件。没有 `layout` 的旧简历仍走六套内置模板。
+有合法的 `ResumeData.layout` 时，预览、封面、模板缩略图和可搜索 PDF 都读这份配方。没有合法配方时，按 `templateId` 查找内置模板。
+
+[内置版式表](../src/resume/builtinLayouts.ts) 统一提供内置 id、分栏、页眉和可编辑的初始结构。[模板目录](../src/data/builtin-templates.ts) 补充名称、分类和岗位关键词，供模板库、导入和快捷助手使用。[Vue 预览](../src/components/preview/template-registry.ts)与[可搜索 PDF](../src/utils/pdf/template-layouts/index.ts)分别注册渲染方式。新增模板时，两处都必须覆盖 `LayoutSeedId`。
+
+模板库把内容模板、已保存版式和内置模板分开试排。内容模板的结构优先取快照中嵌入的配方。已保存版式使用套用时相同的主题。切换试排来源和浏览顺序不写入简历，切换目标简历时清除上一次勾选。见[模板试排与导出说明](template-gallery/collection.md)。
 
 切回任意内置模板必须删掉 `layout`，否则旧配方会一直盖住内置组件。套用版式只替换排版和当时的主题 token，不替换正文。模板库里删除版式，不会改写已经嵌进简历的配方。
 

@@ -4,16 +4,35 @@ if (typeof globalThis.localStorage === 'undefined') {
 }
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { templateDemoData } from '@/data/template-demo';
-import { createResumePdfBlob, downloadPdfBlob, sanitizePdfFilename } from '@/utils/export-pdf';
+import { downloadPdfBlob, sanitizePdfFilename } from '@/utils/export-pdf';
 import type { ResumeData } from '@/types/resume';
+import { BUILTIN_LAYOUT_IDS } from '@/resume/builtinLayouts';
+import { builtinToRecipe } from '@/utils/layout-template';
+
+const AVATAR = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPQSDnxHwAEYAJUCzaSjAAAAABJRU5ErkJggg==';
 
 async function fontResponse(fileName: string): Promise<Response> {
   const file = resolve(process.cwd(), 'src/assets/fonts/noto-sans-sc', fileName);
   return new Response(await readFile(file), { status: 200, headers: { 'content-type': 'font/otf' } });
 }
+
+// 每次独立加载包含字体缓存的模块，执行顺序不会影响请求次数断言。
+async function setupExport() {
+  vi.resetModules();
+  const { createResumePdfBlob } = await import('@/utils/export-pdf');
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.includes('NotoSansSC-Regular')) return fontResponse('NotoSansSC-Regular.otf');
+    if (url.includes('NotoSansSC-Bold')) return fontResponse('NotoSansSC-Bold.otf');
+    throw new Error(`Unexpected PDF asset request: ${url}`);
+  });
+  return { createResumePdfBlob, fetchMock };
+}
+
+afterEach(() => vi.restoreAllMocks());
 
 async function readPdf(blob: Blob) {
   const loadingTask = getDocument({
@@ -63,15 +82,9 @@ describe('browser PDF export', () => {
   });
 
   it('generates a searchable multi-page Chinese PDF with live text and project links', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = String(input);
-      if (url.includes('NotoSansSC-Regular')) return fontResponse('NotoSansSC-Regular.otf');
-      if (url.includes('NotoSansSC-Bold')) return fontResponse('NotoSansSC-Bold.otf');
-      throw new Error(`Unexpected PDF asset request: ${url}`);
-    });
-
+    const { createResumePdfBlob, fetchMock } = await setupExport();
     const data: ResumeData = structuredClone(templateDemoData);
-    data.basic.avatar = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPQSDnxHwAEYAJUCzaSjAAAAABJRU5ErkJggg==';
+    data.basic.avatar = AVATAR;
     data.experiences = Array.from({ length: 26 }, (_, index) => ({
       id: `long-${index}`,
       company: `示例公司 ${index + 1}`,
@@ -99,19 +112,97 @@ describe('browser PDF export', () => {
     const operatorLists = await Promise.all(pages.map((page) => page.getOperatorList()));
     expect(operatorLists.flatMap((operators) => operators.fnArray)).toContain(OPS.paintImageXObject);
     await loadingTask.destroy();
-    for (const templateId of [
-      'modern', 'professional', 'creative', 'minimal', 'tech', 'ai-agent',
-      'classic', 'editorial', 'engineer', 'executive', 'campus',
-    ]) {
+    for (const templateId of BUILTIN_LAYOUT_IDS) {
       const templateData: ResumeData = structuredClone(templateDemoData);
       templateData.templateId = templateId;
+      templateData.basic.avatar = data.basic.avatar;
       const templateBlob = await createResumePdfBlob(templateData);
       const rendered = await readPdf(templateBlob);
       expect(rendered.document.numPages).toBeGreaterThan(0);
-      expect(rendered.text).toContain('李晨阳');
+      if (templateId === 'specialist') {
+        // 头像在左侧时只应占图片本身的宽度，不能把右侧姓名挤到纸张后半边。
+        const page = rendered.pages[0]!;
+        const items = (await page.getTextContent()).items;
+        const name = items.find(item => 'str' in item && item.str.includes('李晨阳'));
+        expect(name && 'transform' in name && name.transform[4]).toBeLessThan(page.getViewport({ scale: 1 }).width / 3);
+      }
+      const compactText = rendered.text.replace(/\s/g, '');
+      for (const value of ['李晨阳', '星海科技有限公司', '华东理工大学', '智能数据看板平台', '3.7/4.0', 'lichenyang@example.com', '主页：']) {
+        expect(compactText.split(value), `${templateId} 应只出现一次 ${value}`).toHaveLength(2);
+      }
+      const links = (await Promise.all(rendered.pages.map(page => page.getAnnotations()))).flat();
+      expect(links.some(link => link.url === 'https://demo.example.com/dashboard'), templateId).toBe(true);
       await rendered.loadingTask.destroy();
     }
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    fetchMock.mockRestore();
+  }, 15000);
+
+  it('单条项目跨越整页时，各种分栏和标题结构都保留首尾、正文和后续项目', async () => {
+    const { createResumePdfBlob } = await setupExport();
+    const data = structuredClone(templateDemoData);
+    data.hiddenSections = ['experience', 'education'];
+    data.projects[0]!.description = '第一行 ' + '长项目需要跨页排版，内容应完整。'.repeat(180)
+      + ' 中间标识 ' + '第二部分继续展示详细经历。'.repeat(180) + ' 最后一行';
+    for (const templateId of ['modern', 'compact', 'chronicle', 'ledger', 'specialist', 'portfolio']) {
+      const rendered = await readPdf(await createResumePdfBlob({ ...data, templateId }));
+      try {
+        const continuous = rendered.text.replace(/\s/g, '');
+        for (const marker of ['第一行', '中间标识', '最后一行', data.projects[1]!.name, '前端框架']) {
+          expect(continuous.split(marker), `${templateId} 应只出现一次 ${marker}`).toHaveLength(2);
+        }
+        expect(rendered.document.numPages).toBeGreaterThan(1);
+      } finally {
+        await rendered.loadingTask.destroy();
+      }
+    }
+  }, 15000);
+
+  it('长邮箱、网址、项目名和日期完整保留在纸张范围内', async () => {
+    const { createResumePdfBlob } = await setupExport();
+    const data = structuredClone(templateDemoData);
+    data.basic.email = 'design'.repeat(8) + '@example.com';
+    // 这个用例只测横向裁切，避免跨页时第二栏正文穿插进第一栏的连续文本。
+    data.hiddenSections = ['experience'];
+    data.basic.website = 'https://example.com/' + 'design'.repeat(28);
+    data.projects[0]!.link = 'https://example.com/' + 'projects'.repeat(20);
+    data.projects[0]!.name = 'EnterprisePlatform'.repeat(9);
+    data.projects[0]!.startDate = '2031-09';
+    data.projects[0]!.endDate = '2033-12';
+    const customDate = 'AutumnSemester'.repeat(10);
+    data.customBlocks.push({
+      id: 'awards', title: '荣誉', type: 'list', order: 4,
+      content: [{ id: 'award', title: '创新奖', date: customDate, description: '' }],
+    });
+    data.sectionOrder.push('awards');
+    data.basic.avatar = AVATAR;
+    for (const templateId of [...BUILTIN_LAYOUT_IDS, 'layout:saved']) {
+      data.templateId = templateId;
+      if (templateId === 'layout:saved') {
+        data.theme.pageMargins = 48;
+        data.layout = builtinToRecipe('portfolio', data.theme);
+        data.layout.contactsPlacement = 'header';
+      }
+      const rendered = await readPdf(await createResumePdfBlob(data));
+      try {
+        const continuous = rendered.text.replace(/\s/g, '');
+        for (const marker of [data.basic.email, data.basic.website, data.projects[0]!.link, data.projects[0]!.name, '2031.09-2033.12', '创新奖', customDate]) {
+          expect(continuous, templateId).toContain(marker);
+        }
+        for (const page of rendered.pages) {
+          const paperWidth = page.getViewport({ scale: 1 }).width;
+          for (const item of (await page.getTextContent()).items) {
+            if (!('str' in item) || !item.str.trim()) continue;
+            expect(item.transform[4], item.str).toBeGreaterThanOrEqual(0);
+            expect(item.transform[4] + item.width, item.str).toBeLessThanOrEqual(paperWidth);
+          }
+        }
+        const links = (await Promise.all(rendered.pages.map(page => page.getAnnotations()))).flat();
+        for (const url of [data.projects[0]!.link, data.basic.website]) {
+          expect(links.some(link => link.url === url), templateId).toBe(true);
+        }
+      } finally {
+        await rendered.loadingTask.destroy();
+      }
+    }
   }, 15000);
 });
