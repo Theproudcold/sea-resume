@@ -7,6 +7,7 @@ import { buildResumeSections } from '../sections';
 import { builtinToRecipe } from '@/utils/layout-template';
 import { getPdfTemplateLayout, pdfTemplateLayouts } from '../template-layouts';
 import type { ResumeData } from '@/types/resume';
+import { BUILTIN_LAYOUT_IDS } from '@/resume/builtinLayouts';
 
 function textFrom(value: unknown): string {
   if (typeof value === 'string' || typeof value === 'number') return String(value);
@@ -24,10 +25,7 @@ function cloneDemo(): ResumeData {
 
 describe('pdfmake resume definition', () => {
   it('provides a dedicated layout for each supported template and falls back safely', () => {
-    expect(Object.keys(pdfTemplateLayouts)).toEqual([
-      'modern', 'professional', 'creative', 'minimal', 'tech', 'ai-agent',
-      'classic', 'editorial', 'engineer', 'executive', 'campus',
-    ]);
+    expect(Object.keys(pdfTemplateLayouts).sort()).toEqual([...BUILTIN_LAYOUT_IDS].sort());
     expect(getPdfTemplateLayout('unknown')).toBe(pdfTemplateLayouts.modern);
     for (const templateId of Object.keys(pdfTemplateLayouts)) {
       const definition = createResumePdfDefinition({ ...cloneDemo(), templateId });

@@ -1,9 +1,16 @@
-import { defineAsyncComponent, type Component } from 'vue';
+import { defineAsyncComponent, h, type Component } from 'vue';
 import type { ResumeData } from '@/types/resume';
-import { effectiveLayout } from '@/utils/layout-template';
+import type { LayoutSeedId } from '@/types/layout-template';
+import { effectiveLayout, isLayoutSeedId } from '@/utils/layout-template';
 import LayoutRecipeTemplate from './templates/LayoutRecipeTemplate.vue';
 
-export const templateRegistry = {
+// 五种排版只下载一次共享视图。固定入口 id，避免缩略图示例上的 templateId 覆盖所选模板。
+const PresetTemplate = defineAsyncComponent(() => import('./templates/PresetTemplate.vue'));
+function presetView(presetId: LayoutSeedId) {
+  return (props: { data: ResumeData }) => h(PresetTemplate, { data: props.data, presetId });
+}
+
+export const templateRegistry: Record<LayoutSeedId, Component<{ data: ResumeData }>> = {
   modern: defineAsyncComponent(() => import('./templates/ModernTemplate.vue')),
   professional: defineAsyncComponent(() => import('./templates/ProfessionalTemplate.vue')),
   creative: defineAsyncComponent(() => import('./templates/CreativeTemplate.vue')),
@@ -15,10 +22,15 @@ export const templateRegistry = {
   engineer: defineAsyncComponent(() => import('./templates/EngineerTemplate.vue')),
   executive: defineAsyncComponent(() => import('./templates/ExecutiveTemplate.vue')),
   campus: defineAsyncComponent(() => import('./templates/CampusTemplate.vue')),
+  compact: presetView('compact'),
+  ledger: presetView('ledger'),
+  chronicle: presetView('chronicle'),
+  specialist: presetView('specialist'),
+  portfolio: presetView('portfolio'),
 };
 
 export function getTemplateComponent(templateId: string) {
-  return templateRegistry[templateId as keyof typeof templateRegistry] ?? null;
+  return isLayoutSeedId(templateId) ? templateRegistry[templateId] : null;
 }
 
 /** 有合法自定义版式时，预览不再看 templateId 指向的内置组件。 */

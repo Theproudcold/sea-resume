@@ -1,15 +1,6 @@
-export type PdfLayoutVariant =
-  | 'modern'
-  | 'professional'
-  | 'creative'
-  | 'minimal'
-  | 'tech'
-  | 'ai-agent'
-  | 'classic'
-  | 'editorial'
-  | 'engineer'
-  | 'executive'
-  | 'campus';
+import type { LayoutSeedId } from '@/types/layout-template';
+
+export type PdfLayoutVariant = LayoutSeedId;
 
 export interface PdfTemplateLayout {
   id: PdfLayoutVariant;
@@ -21,6 +12,7 @@ export interface PdfTemplateLayout {
   headerText?: string;
   sidebarSections?: string[];
   sidebarSide?: 'left' | 'right';
+  entryStyle?: 'inline' | 'dated';
   pageMargin: number;
   compact?: boolean;
 }
