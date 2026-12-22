@@ -3,13 +3,13 @@ import type { ResumeSnapshot } from '@/types/custom-template';
 import type { ResumeData, TemplateMetadata } from '@/types/resume';
 import { generateId } from '@/utils/helpers';
 import { readLayoutRecipe } from '@/utils/layout-template';
+import { BUILTIN_LAYOUTS, isLayoutSeedId } from '@/resume/builtinLayouts';
+import type { LayoutSeedId } from '@/types/layout-template';
 import { normalizeResumeData } from '@/utils/resumeData';
 
-export const BUILTIN_LAYOUT_IDS = [
-  'modern', 'professional', 'creative', 'minimal', 'tech', 'ai-agent',
-  'classic', 'editorial', 'engineer', 'executive', 'campus',
-] as const;
-export type BuiltinLayoutId = (typeof BUILTIN_LAYOUT_IDS)[number];
+export { BUILTIN_LAYOUT_IDS } from '@/resume/builtinLayouts';
+export { isLayoutSeedId as isBuiltinLayoutId };
+export type BuiltinLayoutId = LayoutSeedId;
 
 export const CUSTOM_TEMPLATE_NAME_MAX = 40;
 export const CUSTOM_TEMPLATE_DESCRIPTION_MAX = 120;
@@ -17,14 +17,10 @@ export const CUSTOM_TEMPLATE_LIMIT = 20;
 export const CUSTOM_TEMPLATE_MAX_CHARS = 800_000;
 const DEFAULT_DESCRIPTION = '由当前简历保存，包含内容和样式';
 
-export function isBuiltinLayoutId(value: string): value is BuiltinLayoutId {
-  return (BUILTIN_LAYOUT_IDS as readonly string[]).includes(value);
-}
-
 /** 自定义模板沿用内置版式组件；无法识别时回退到现代简约。 */
 export function builtinTemplateId(template: { id: string; baseTemplateId?: string }): BuiltinLayoutId {
   const candidate = template.baseTemplateId || template.id;
-  return isBuiltinLayoutId(candidate) ? candidate : 'modern';
+  return isLayoutSeedId(candidate) ? candidate : 'modern';
 }
 
 export function normalizeTemplateName(name: string): string {
@@ -84,6 +80,8 @@ export function resumeSnapshotToMetadata(template: ResumeSnapshot): TemplateMeta
     id: template.id,
     name: template.name,
     description: template.description,
+    structure: readLayoutRecipe(template.snapshot.layout)?.structure
+      ?? BUILTIN_LAYOUTS[builtinTemplateId(template)].structure,
     category: 'custom',
     categoryLabel: '我的',
     keywords: ['自定义', template.baseTemplateId],

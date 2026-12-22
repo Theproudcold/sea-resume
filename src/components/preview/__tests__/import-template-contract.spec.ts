@@ -10,7 +10,7 @@ import { parseResumeMarkdown } from '@/utils/markdown/parseResumeMarkdown';
 import { resumeToMarkdown } from '@/utils/markdown/exportResumeMarkdown';
 import { templateRegistry } from '../template-registry';
 
-// Exercise the producer → consumer boundary, not six hand-crafted template fixtures.
+// 用相同的真实导入样本验证所有内置模板，保留实际字段的生成方式。
 // Keep draggable real: stubbing it to `true` discards its item slot and hides field loss.
 const markdown = `# 契约测试用户 | 工程师
 - **QQ**：123456789
@@ -69,8 +69,8 @@ describe.each(Object.entries(templateRegistry))('Markdown → %s template contra
     for (const value of [body, highlight, '123456789', '负责项目正文契约。', '项目成果标记：保留列表正文']) {
       expect(wrapper.text().split(value).length - 1, `${id}: ${value}`).toBe(1);
     }
-    // GPA rendering is guaranteed for ai-agent and all newly added templates.
-    if (['ai-agent', 'classic', 'editorial', 'engineer', 'executive', 'campus'].includes(id)) {
+    // 原始五套模板没有约定展示 GPA，后续新增模板均需用同一份导入样本验证。
+    if (!['modern', 'professional', 'creative', 'minimal', 'tech'].includes(id)) {
       expect(wrapper.text()).toContain('3.8/4.0');
     }
   });

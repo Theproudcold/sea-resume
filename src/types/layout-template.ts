@@ -12,7 +12,12 @@ export type LayoutSeedId =
   | 'editorial'
   | 'engineer'
   | 'executive'
-  | 'campus';
+  | 'campus'
+  | 'compact'
+  | 'ledger'
+  | 'chronicle'
+  | 'specialist'
+  | 'portfolio';
 
 export type LayoutStructure = 'single' | 'sidebar-left' | 'sidebar-right';
 export type HeaderVariant = 'inline' | 'banner' | 'stacked';

@@ -23,7 +23,7 @@ function collectStrings(value: unknown, parts: string[]): void {
   }
 }
 
-const PDF_CHROME = '个人简介联系方式工作经验工作经历教育背景教育经历项目经验项目经历专业技能技能证书技术架构至今电话邮箱所在地网址年龄岁年个月：·、，。（）–—';
+const PDF_CHROME = '个人简介联系方式工作经验工作经历教育背景教育经历项目经验项目经历专业技能技能证书技术架构至今电话邮箱所在地网址主页年龄岁年个月：·、，。（）–—';
 const ASCII_PRINTABLE = Array.from({ length: 127 - 32 }, (_, index) => String.fromCodePoint(index + 32)).join('');
 const PDF_CHROME_CODEPOINTS = new Set<number>();
 let PDF_CHROME_UNIQUE = '';

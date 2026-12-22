@@ -15,6 +15,24 @@ enableAutoUnmount(afterEach);
 beforeEach(() => setActivePinia(createPinia()));
 
 describe('custom layout preview', () => {
+  it('存为版式后仍能看见项目链接、技术栈、GPA 和自定义模块的新标题', () => {
+    const data = parseResumeMarkdown(markdown, 'layout.md').resume;
+    data.layout = builtinToRecipe('modern', data.theme);
+    data.projects = [{
+      id: 'site', name: '项目集', role: '设计', startDate: '', endDate: '', description: '案例',
+      techStack: ['Figma', 'Vue'], link: 'https://example.org/showcase',
+    }];
+    data.education[0]!.gpa = '3.9/4.0';
+    data.customBlocks = [{ id: 'press', title: '专栏文章', type: 'text', content: '示例文章', order: 4 }];
+    data.sectionTitles.press = '旧标题';
+    data.sectionOrder = ['projects', 'education', 'press'];
+    const wrapper = mount(LayoutRecipeTemplate, { props: { data }, global: { components: { ElIcon } } });
+    expect(wrapper.text()).toContain('Figma');
+    expect(wrapper.get('[data-section="projects"] a').attributes('href')).toBe('https://example.org/showcase');
+    expect(wrapper.text()).toContain('3.9/4.0');
+    expect(wrapper.get('[data-section="press"] h2').text()).toBe('专栏文章');
+  });
+
   it('renders visible body once, omits a hidden section, and keeps sidebar sections out of the main column', async () => {
     const data = parseResumeMarkdown(markdown, 'layout.md').resume;
     data.layout = builtinToRecipe('professional', data.theme);
@@ -36,10 +54,12 @@ describe('custom layout preview', () => {
     const data = parseResumeMarkdown(markdown, 'layout.md').resume;
     data.templateId = 'modern';
     data.layout = builtinToRecipe('professional', data.theme);
+    data.skills = [{ id: 'vue', category: '前端', items: ['Vue'] }];
     data.sectionOrder = ['experience', 'education', 'skills'];
     expect(resolveTemplateView(data)).toBe(LayoutRecipeTemplate);
     const wrapper = mount(LayoutRecipeTemplate, { props: { data }, global: { components: { ElIcon } } });
     const sidebar = wrapper.findAllComponents(ResumeSectionList)[0]!;
+    expect(sidebar.props('modelValue')).toEqual(['education', 'skills']);
     sidebar.vm.$emit('update:modelValue', ['skills', 'education']);
     expect(useResumeStore().data.sectionOrder).toEqual(['experience', 'skills', 'education']);
 

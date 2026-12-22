@@ -29,6 +29,8 @@ const createWrapper = async (activeCategory: TemplateMetadata['category'] | 'all
       activeCategory,
       search: '',
       sortBy: 'recommended',
+      columns: 'all',
+      resultCount: 16,
     },
     global: {
       stubs: {

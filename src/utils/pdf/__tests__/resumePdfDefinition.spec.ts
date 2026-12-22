@@ -7,6 +7,7 @@ import { buildResumeSections } from '../sections';
 import { builtinToRecipe } from '@/utils/layout-template';
 import { getPdfTemplateLayout, pdfTemplateLayouts } from '../template-layouts';
 import type { ResumeData } from '@/types/resume';
+import { BUILTIN_LAYOUT_IDS, BUILTIN_LAYOUTS } from '@/resume/builtinLayouts';
 
 function textFrom(value: unknown): string {
   if (typeof value === 'string' || typeof value === 'number') return String(value);
@@ -23,11 +24,34 @@ function cloneDemo(): ResumeData {
 }
 
 describe('pdfmake resume definition', () => {
+  it('内置模板和保存版式均保留明确设置的零页边距', () => {
+    const data = cloneDemo();
+    data.templateId = 'compact';
+    data.theme.pageMargins = 0;
+    for (const layout of [undefined, builtinToRecipe('compact', data.theme)]) {
+      expect(createResumePdfDefinition({ ...data, layout }).pageMargins).toEqual([0, 0, 0, 0]);
+    }
+  });
+
+  it('只导出用户开启的年龄和工作年限，内置与自定义版式保持一致', () => {
+    const data = cloneDemo();
+    data.basic.birthDate = '1997-07-01';
+    data.experiences = [{ ...data.experiences[0]!, startDate: '2020-01', endDate: '2021-12' }];
+    for (const layout of [undefined, builtinToRecipe('professional', data.theme)]) {
+      data.layout = layout;
+      data.basic.showAge = data.basic.showExperienceYears = true;
+      const output = textFrom(createResumePdfDefinition(data).content);
+      expect(output).toMatch(/\d+ 岁/);
+      expect(output).toMatch(/工作经验\s*2 年/);
+      expect(output).not.toContain(data.basic.birthDate);
+      data.basic.showAge = data.basic.showExperienceYears = false;
+      const hidden = textFrom(createResumePdfDefinition(data).content);
+      expect(hidden).not.toMatch(/\d+ 岁|工作经验\s*2 年/);
+    }
+  });
+
   it('provides a dedicated layout for each supported template and falls back safely', () => {
-    expect(Object.keys(pdfTemplateLayouts)).toEqual([
-      'modern', 'professional', 'creative', 'minimal', 'tech', 'ai-agent',
-      'classic', 'editorial', 'engineer', 'executive', 'campus',
-    ]);
+    expect(Object.keys(pdfTemplateLayouts).sort()).toEqual([...BUILTIN_LAYOUT_IDS].sort());
     expect(getPdfTemplateLayout('unknown')).toBe(pdfTemplateLayouts.modern);
     for (const templateId of Object.keys(pdfTemplateLayouts)) {
       const definition = createResumePdfDefinition({ ...cloneDemo(), templateId });
@@ -39,6 +63,45 @@ describe('pdfmake resume definition', () => {
     expect(pdfTemplateLayouts.editorial.sidebarSide).toBe('right');
     expect(pdfTemplateLayouts.creative.headerFill).toBeTruthy();
     expect(pdfTemplateLayouts.tech.headerFill).toBeTruthy();
+  });
+
+  it.each(['specialist', 'portfolio'] as const)('%s 的摘要、联系信息与侧栏内容归属跟随同一份结构', (templateId) => {
+    const data = { ...cloneDemo(), templateId };
+    const [header, body] = createResumePdfDefinition(data).content as unknown as [unknown, { columns: unknown[] }];
+    const seed = BUILTIN_LAYOUTS[templateId];
+    const side = seed.structure === 'sidebar-left' ? 0 : 1;
+    const sideText = textFrom(body.columns[side]);
+    const mainText = textFrom(body.columns[1 - side]);
+    expect(sideText).toContain('前端框架');
+    expect(sideText).not.toContain('星海科技有限公司');
+    expect(mainText).toContain('星海科技有限公司');
+    expect(mainText).toContain(data.basic.summary);
+    expect(mainText).not.toContain('前端框架');
+    expect(textFrom(header).includes(data.basic.email)).toBe(seed.contactsPlacement === 'header');
+    expect(sideText.includes(data.basic.email)).toBe(seed.contactsPlacement === 'sidebar');
+    expect(sideText.includes('华东理工大学')).toBe(seed.sidebarSections.includes('education'));
+    expect(mainText.includes('华东理工大学')).toBe(!seed.sidebarSections.includes('education'));
+  });
+
+  it('紧凑速读合并职务，咨询提纲分出章节名，编年履历把日期放在内容前', () => {
+    const data = cloneDemo();
+    delete data.basic.summary;
+    const content = (templateId: string) => createResumePdfDefinition({ ...data, templateId }).content as unknown[];
+    expect(content('compact')[2]).toMatchObject({
+      stack: expect.arrayContaining([expect.objectContaining({ columns: [expect.objectContaining({
+        text: ['星海科技有限公司', expect.objectContaining({ text: expect.stringContaining('高级前端工程师') })],
+      }), expect.anything()] })]),
+    });
+    expect(content('ledger')[1]).toMatchObject({ columns: [{ text: '工作经历' }, { stack: expect.any(Array) }] });
+    expect(content('chronicle')[2]).toMatchObject({ columns: [{ text: '2021.06 - 至今' }, { stack: expect.any(Array) }] });
+  });
+
+  it('反白页眉使用 pdfmake 能绘制底色的单元格，侧栏联系方式仍为深色', () => {
+    const data = cloneDemo();
+    data.layout = builtinToRecipe('portfolio', data.theme);
+    const [header, body] = createResumePdfDefinition(data).content as unknown[];
+    expect(header).toMatchObject({ table: { body: [[{ fillColor: data.theme.color }]] } });
+    expect(JSON.stringify(body)).not.toContain('#ffffff');
   });
 
   it('honors section order, hidden sections, hidden entries and custom block visibility without mutating data', () => {

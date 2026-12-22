@@ -1,7 +1,7 @@
 <div align="center">
   <img src="public/brand/sea-resume-logo-generated.png" alt="Sea Resume Logo" width="96" />
   <h1>Sea Resume</h1>
-  <p>Local-first Resume Workbench · 11 Built-in Templates · Job Version Graph · Deterministic AI Fact-Guard · Keyless External Agent (MCP)</p>
+  <p>Local-first Resume Workbench · 16 Built-in Templates · Job Version Graph · Deterministic AI Fact-Guard · Keyless External Agent (MCP)</p>
   <p>
     <a href="README.md">简体中文</a> · English
   </p>
@@ -27,7 +27,9 @@ Sea Resume is a purely client-side resume builder and job-search workbench built
 
 ### 1. Template Gallery & Visual Editor
 
-- **11 Built-in Templates + Custom Templates / Layouts**: Filter by category, search by keyword, sort, and preview before applying. Save any resume as a **Custom Template** (content + styling) or a **Saved Layout Recipe** (layout only, with JSON import/export).
+- **Browse 16 built-in templates.** Filter by style and column count. Combine search terms with spaces, such as `设计 右侧栏` for design roles with a right sidebar. Use the previous and next buttons in the preview to compare matches.
+- **Preview your own resume.** Open **更换模板** in the editor to see your content in the large preview. Select **用当前简历试排缩略图** to compare thumbnails using the same content. Browsing leaves the original resume unchanged.
+- **Reuse content or styling.** Saved content templates always show their own snapshot. Saved layouts store only the layout and theme, with JSON import and export.
 
 | Template | Layout Style | Best For |
 | --- | --- | --- |
@@ -42,6 +44,13 @@ Sea Resume is a purely client-side resume builder and job-search workbench built
 | Clean Engineer (`浅色工程文档`) | Print-friendly light paper, timeline rail & mono stack chips | Frontend, backend, full-stack & DevOps |
 | Executive (`资深管理 / 专家`) | Dual-tone top bar, highlighted executive summary & clear hierarchy | Senior specialists, architects & leaders |
 | Campus / Academic (`校招 / 学术科研`) | Compact single column spotlighting education & GPA badge | Graduates, interns, research & academia |
+| Compact (`紧凑速读`) | Company and role on one line, shorter gaps between entries | Long work histories, online applications and print |
+| Ledger (`咨询提纲`) | Section labels along the left edge with aligned details | Consulting, strategy, finance and audit |
+| Chronicle (`编年履历`) | Left-aligned dates alongside roles and projects | Project management and career changes |
+| Specialist (`技能专长`) | Skills and education in a left sidebar, experience in the main column | Engineering and data analysis |
+| Portfolio (`作品精选`) | Dark header, prominent project links and a right sidebar for contacts and skills | Design, branding and freelance work |
+
+Before applying, open **其他格式 → 官网 ATS 解析预检** to read back the searchable PDF locally. Check the extracted name, contact details, employers, schools and reading order. Results can vary across recruiting platforms.
 
 - **Resizable 3-Pane Workspace & A4-First Preview**: Drag dividers or toggle visibility for the section nav, editor, and live A4 preview (preferences persist per browser). Includes drag-and-drop section ordering, custom sections, rich-text editing, interactive avatar cropping (circle/square), and 7 contact icon styles.
 - **Smart One-Page Fit & Content-Aware Pagination**: Measures exact A4 page count on the live canvas. **Fit to One Page** progressively tightens margins, spacing, and font size down to a readable floor without deleting content. Page breaks always land in gaps between content bands so exported PDFs and images never slice through text lines.
@@ -90,7 +99,7 @@ The editor's **AI Assistant** provides five modes, paired with a dedicated **Moc
 
 ### Template Gallery
 
-![Template Gallery: 11 built-in templates with category filters and preview](docs/images/template-gallery.jpg)
+![Template gallery with category filters and previews](docs/images/template-gallery.jpg)
 
 ### AI Resume Assistant
 

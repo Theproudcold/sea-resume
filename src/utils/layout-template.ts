@@ -1,3 +1,4 @@
+import { BUILTIN_LAYOUTS, isLayoutSeedId, STRUCTURE_LABELS } from '@/resume/builtinLayouts';
 import { generateId } from '@/utils/helpers';
 import { RECOMMENDED_FONT_FAMILY } from '@/utils/fonts';
 import type {
@@ -5,7 +6,6 @@ import type {
   LayoutHeader,
   LayoutRecipe,
   LayoutSeedId,
-  LayoutStructure,
   SavedRecipe,
   SavedRecipeFile,
   LayoutTokens,
@@ -31,15 +31,7 @@ const MODULE_MARGIN_MAX = 64;
 const SECTION_ID_MAX = 80;
 const SIDEBAR_SECTION_LIMIT = 12;
 
-/** 与 custom-template 的内置 id 保持一致。这里单独写是为了避免和内容模板工具互相引用。 */
-const BUILTIN_LAYOUT_SEED_IDS = [
-  'modern', 'professional', 'creative', 'minimal', 'tech', 'ai-agent',
-  'classic', 'editorial', 'engineer', 'executive', 'campus',
-] as const satisfies readonly LayoutSeedId[];
-
-export function isLayoutSeedId(value: string): value is LayoutSeedId {
-  return (BUILTIN_LAYOUT_SEED_IDS as readonly string[]).includes(value);
-}
+export { isLayoutSeedId };
 
 const STRUCTURES = ['single', 'sidebar-left', 'sidebar-right'] as const;
 const HEADER_VARIANTS = ['inline', 'banner', 'stacked'] as const;
@@ -219,152 +211,20 @@ function tokensFromTheme(theme: ThemeConfig, paper: LayoutRecipe['paper'], accen
   };
 }
 
-function baseRecipe(theme: ThemeConfig, accent: string, paper: LayoutRecipe['paper'] = 'light'): Omit<LayoutRecipe, 'structure' | 'sidebarSections' | 'header' | 'heading' | 'summaryPlacement' | 'contactsPlacement'> {
-  return {
-    schemaVersion: LAYOUT_SCHEMA_VERSION,
-    sidebarWidth: 32,
-    customBlockRegion: 'main',
-    paper,
-    tokens: tokensFromTheme(theme, paper, accent),
-  };
-}
-
 /**
- * 六套内置模板的可编辑种子。它描述结构，不承诺和对应 Vue 文件像素级一致。
- * 从内置模板点「基于当前模板自定义」会立刻改走统一渲染器，界面需要说明这一点。
+ * 派生的是可编辑结构。内置模板的日期列、章节索引等装饰不写入用户配方。
+ * 每次交付独立副本，编辑器修改分栏和头像时不能污染下一份简历的默认值。
  */
 export function builtinToRecipe(id: LayoutSeedId, theme: ThemeConfig): LayoutRecipe {
-  const accent = hexColor(theme.color) ? theme.color : '#2563eb';
-  if (id === 'professional') {
-    return {
-      ...baseRecipe(theme, accent),
-      seedId: id,
-      structure: 'sidebar-left',
-      sidebarSections: ['education', 'skills'],
-      summaryPlacement: 'sidebar',
-      contactsPlacement: 'sidebar',
-      header: { variant: 'inline', align: 'start', avatar: 'end', fill: 'none' },
-      heading: 'underline',
-    };
-  }
-  if (id === 'minimal') {
-    return {
-      ...baseRecipe(theme, accent),
-      seedId: id,
-      structure: 'single',
-      sidebarSections: [],
-      summaryPlacement: 'main',
-      contactsPlacement: 'header',
-      header: { variant: 'stacked', align: 'start', avatar: 'none', fill: 'none' },
-      heading: 'plain',
-    };
-  }
-  if (id === 'creative') {
-    return {
-      ...baseRecipe(theme, accent),
-      seedId: id,
-      structure: 'single',
-      sidebarSections: [],
-      summaryPlacement: 'main',
-      contactsPlacement: 'header',
-      header: { variant: 'banner', align: 'start', avatar: 'end', fill: 'accent' },
-      heading: 'accent',
-    };
-  }
-  if (id === 'tech') {
-    return {
-      ...baseRecipe(theme, accent, 'dark'),
-      seedId: id,
-      structure: 'single',
-      sidebarSections: [],
-      summaryPlacement: 'main',
-      contactsPlacement: 'header',
-      header: { variant: 'inline', align: 'start', avatar: 'end', fill: 'none' },
-      heading: 'plain',
-    };
-  }
-  if (id === 'ai-agent') {
-    return {
-      ...baseRecipe(theme, accent),
-      seedId: id,
-      structure: 'single',
-      sidebarSections: [],
-      summaryPlacement: 'main',
-      contactsPlacement: 'header',
-      header: { variant: 'inline', align: 'start', avatar: 'start', fill: 'none' },
-      heading: 'underline',
-    };
-  }
-  if (id === 'classic') {
-    return {
-      ...baseRecipe(theme, accent),
-      seedId: id,
-      structure: 'single',
-      sidebarSections: [],
-      summaryPlacement: 'main',
-      contactsPlacement: 'header',
-      header: { variant: 'stacked', align: 'center', avatar: 'none', fill: 'none' },
-      heading: 'underline',
-    };
-  }
-  if (id === 'editorial') {
-    return {
-      ...baseRecipe(theme, accent),
-      seedId: id,
-      structure: 'sidebar-right',
-      sidebarWidth: 34,
-      sidebarSections: ['skills', 'education'],
-      summaryPlacement: 'sidebar',
-      contactsPlacement: 'header',
-      header: { variant: 'inline', align: 'start', avatar: 'end', fill: 'none' },
-      heading: 'accent',
-    };
-  }
-  if (id === 'engineer') {
-    return {
-      ...baseRecipe(theme, accent),
-      seedId: id,
-      structure: 'single',
-      sidebarSections: [],
-      summaryPlacement: 'main',
-      contactsPlacement: 'header',
-      header: { variant: 'inline', align: 'start', avatar: 'end', fill: 'none' },
-      heading: 'accent',
-    };
-  }
-  if (id === 'executive') {
-    return {
-      ...baseRecipe(theme, accent),
-      seedId: id,
-      structure: 'single',
-      sidebarSections: [],
-      summaryPlacement: 'main',
-      contactsPlacement: 'header',
-      header: { variant: 'inline', align: 'start', avatar: 'end', fill: 'none' },
-      heading: 'underline',
-    };
-  }
-  if (id === 'campus') {
-    return {
-      ...baseRecipe(theme, accent),
-      seedId: id,
-      structure: 'single',
-      sidebarSections: [],
-      summaryPlacement: 'main',
-      contactsPlacement: 'header',
-      header: { variant: 'inline', align: 'start', avatar: 'start', fill: 'none' },
-      heading: 'accent',
-    };
-  }
+  const preset = BUILTIN_LAYOUTS[id];
   return {
-    ...baseRecipe(theme, accent),
-    seedId: 'modern',
-    structure: 'single',
-    sidebarSections: [],
-    summaryPlacement: 'main',
-    contactsPlacement: 'header',
-    header: { variant: 'inline', align: 'start', avatar: 'end', fill: 'none' },
-    heading: 'underline',
+    ...preset,
+    schemaVersion: LAYOUT_SCHEMA_VERSION,
+    seedId: id,
+    customBlockRegion: 'main',
+    sidebarSections: [...preset.sidebarSections],
+    header: { ...preset.header },
+    tokens: tokensFromTheme(theme, preset.paper, theme.color),
   };
 }
 
@@ -451,18 +311,15 @@ export function buildSavedRecipe(
 }
 
 export function savedRecipeToMetadata(template: SavedRecipe) {
-  const structureLabel: Record<LayoutStructure, string> = {
-    single: '单栏',
-    'sidebar-left': '左侧栏',
-    'sidebar-right': '右侧栏',
-  };
+  const structureLabel = STRUCTURE_LABELS[template.recipe.structure];
   return {
     id: template.id,
     name: template.name,
-    description: template.description || `${structureLabel[template.recipe.structure]}版式，只改排版，不改简历内容`,
+    description: template.description || `${structureLabel}版式，只改排版，不改简历内容`,
+    structure: template.recipe.structure,
     category: 'layout' as const,
     categoryLabel: '版式',
-    keywords: ['自定义版式', structureLabel[template.recipe.structure], template.recipe.paper === 'dark' ? '深色' : '浅色'],
+    keywords: ['自定义版式', structureLabel, template.recipe.paper === 'dark' ? '深色' : '浅色'],
     recommendedOrder: -template.updatedAt,
     source: 'layout' as const,
   };
