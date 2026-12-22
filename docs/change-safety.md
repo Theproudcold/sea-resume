@@ -45,7 +45,9 @@ pnpm verify
 pnpm exec vitest run src/styles/__tests__/shared-chrome.spec.ts tools/release-tag.spec.ts src/components/ai/__tests__/relay-base-url-lock.spec.ts
 ```
 
-新增模板会随 [模板注册表](<../src/components/preview/template-registry.ts>) 自动进入 [导入渲染契约测试](<../src/components/preview/__tests__/import-template-contract.spec.ts>)。它验证内容语义，不锁定排版截图；GPA 仅约束已有展示能力的 AI Agent 模板，不凭测试给其他模板扩需求。
+新增模板会随[模板注册表](../src/components/preview/template-registry.ts)自动进入[导入渲染契约测试](../src/components/preview/__tests__/import-template-contract.spec.ts)。同一份导入样本验证正文、隐藏项、自定义联系方式和 GPA。最早的 `modern`、`professional`、`creative`、`minimal`、`tech` 沿用原有的 GPA 显示行为。
+
+[主预览用例](../src/components/preview/__tests__/preset-templates.spec.ts)覆盖版式、主题和拖拽，[模板库用例](../src/components/template-gallery/__tests__/TemplateGallery.spec.ts)覆盖试排、筛选和切换目标简历。[可搜索 PDF 回读](../src/utils/pdf/__tests__/exportPdf.spec.ts)使用真实字体检查文字与链接。浏览器排版、截图 PDF 和图片分页仍需[分开验收](template-gallery/collection.md)。
 
 ## 发布检查及其权限边界
 
